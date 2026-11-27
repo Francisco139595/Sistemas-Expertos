@@ -19,6 +19,13 @@ def nombre_limpio(nombre):
 
 
 def ruta(nombre):
+    # si ya existe un archivo con ese nombre exacto (aunque tenga paréntesis u otros signos) se usa ese
+    base = os.path.basename(nombre)
+    if base.lower().endswith('.txt'):
+        base = base[:-4]
+    exacto = os.path.join(CARPETA, base + '.txt')
+    if os.path.exists(exacto):
+        return exacto
     return os.path.join(CARPETA, nombre_limpio(nombre) + '.txt')
 
 
