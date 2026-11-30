@@ -1,0 +1,26 @@
+# Base de conocimientos · Diagnóstico: el auto no arranca
+# Diagnósticos a evaluar (hipótesis):
+#   h1: está descargada la batería
+#   h2: no tiene gasolina el tanque
+#   h3: está dañado el motor de arranque
+#   h4: están dañadas las bujías
+
+# Reglas
+Si está descargada la batería, no tiene carga la batería
+Cuando está descargada la batería, no arranca el auto
+Si no tiene gasolina el tanque, no hay combustible disponible
+Cuando no tiene gasolina el tanque, no arranca el auto
+Si está dañado el motor de arranque, no gira el motor al dar contacto
+Cuando están dañadas las bujías, no hay chispa en las bujías
+Si no gira el motor al dar contacto, no arranca el auto
+Si no hay chispa en las bujías, no arranca el auto
+Si tiene carga la batería y tiene gasolina el tanque, gira el motor al dar contacto
+Si gira el motor al dar contacto, funciona el motor de arranque
+Si hay chispa en las bujías, funcionan las bujías
+Está descargada la batería o no tiene gasolina el tanque o está dañado el motor de arranque o están dañadas las bujías
+Cuando no hay combustible disponible, no tiene gasolina el tanque
+Si funcionan las bujías y funciona el motor de arranque, arranca el auto
+
+# Hechos observados
+Tiene carga la batería
+Tiene gasolina el tanque

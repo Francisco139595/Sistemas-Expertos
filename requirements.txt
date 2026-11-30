@@ -7,3 +7,6 @@ edge-tts
 pyttsx3
 # opcional: F5-TTS / E2-TTS (pesado, mejor con tarjeta NVIDIA)
 # f5-tts
+
+# efectos de voz de villano (tono grave, reverberación)
+pedalboard

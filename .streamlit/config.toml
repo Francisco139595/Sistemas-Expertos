@@ -5,6 +5,12 @@ backgroundColor = "#111111"
 secondaryBackgroundColor = "#1a1a1a"
 textColor = "#dddddd"
 font = "monospace"
+baseRadius = "none"
+borderColor = "#555555"
+showWidgetBorder = true
+
+[client]
+toolbarMode = "minimal"
 
 [server]
 headless = false

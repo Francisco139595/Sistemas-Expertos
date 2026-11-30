@@ -16,8 +16,9 @@ CONFIG = os.path.join(CARPETA, 'voz_config.json')
 AJUSTES = {
     'whisper_modelo': 'small',          # tiny, base, small, medium, large-v3
     'whisper_dispositivo': 'auto',      # auto, cpu, cuda
-    'voz_edge': 'es-MX-DaliaNeural',    # voz de edge-tts
-    'velocidad': '-5%',                 # más lento o más rápido: '-10%', '+0%', '+10%'
+    'voz_edge': 'es-MX-JorgeNeural@villano',
+    'velocidad': '-10%',
+    'efecto_villano': 'titan',
     'f5_usar': False,                   # True para usar F5-TTS / E2-TTS
     'f5_modelo': {},                    # parámetros para F5TTS(...), por ejemplo {"model": "E2TTS_Base"}
     'f5_audio_referencia': '',          # .wav de 5 a 15 segundos con la voz que se va a imitar
@@ -32,18 +33,58 @@ if os.path.exists(CONFIG):
 
 # voces neuronales de edge-tts que suenan naturales en español
 VOCES = {
-    'Dalia · mujer, México': 'es-MX-DaliaNeural',
-    'Jorge · hombre, México': 'es-MX-JorgeNeural',
-    'Paloma · mujer, EE. UU. (español)': 'es-US-PalomaNeural',
-    'Alonso · hombre, EE. UU. (español)': 'es-US-AlonsoNeural',
-    'Elvira · mujer, España': 'es-ES-ElviraNeural',
-    'Álvaro · hombre, España': 'es-ES-AlvaroNeural',
-    'Ava · multilingüe, muy natural (acento leve)': 'en-US-AvaMultilingualNeural',
-    'Andrew · multilingüe, muy natural (acento leve)': 'en-US-AndrewMultilingualNeural',
+    'Villano · grave y misterioso': 'es-MX-JorgeNeural@villano',
 }
+ESTILOS = {'villano': {'pitch': '+0Hz', 'velocidad': '-8%', 'efectos': 'titan'}}
+EFECTOS = {
+    'titan': [('PitchShift', (-5,)), ('LowShelfFilter', (180, 7)),
+              ('HighShelfFilter', (4500, -6)), ('Distortion', (6,)), ('Compressor', (-20, 4)),
+              ('Reverb', (0.35,), {'wet_level': 0.15, 'dry_level': 0.85})],
+    'grabadora': [('PitchShift', (-7,)), ('HighpassFilter', (280,)),
+                  ('LowpassFilter', (3200,)), ('Distortion', (14,)),
+                  ('Bitcrush', (), {'bit_depth': 10}), ('Compressor', (-24, 5)),
+                  ('Gain', (3,)), ('Reverb', (0.2,), {'wet_level': 0.1, 'dry_level': 0.9})],
+}
+if AJUSTES.get('efecto_villano') not in EFECTOS:
+    AJUSTES['efecto_villano'] = 'titan'
+if AJUSTES.get('voz_edge') not in VOCES.values():
+    AJUSTES['voz_edge'] = VOCES['Villano · grave y misterioso']
 
 _whisper = None
 _f5 = None
+_frases_ultimo = []
+
+PAUSAS = {'grabadora': {'normal': 0.75, 'larga': 1.5},
+          'titan': {'normal': 0.3, 'larga': 0.6}}
+
+
+def _insertar_pausas(muestras, sr, frases, preset):
+    """Inserta silencios entre frases edge-tts, conservando el formato canales x muestras."""
+    if not frases:
+        return muestras
+    import numpy as np
+
+    duraciones = PAUSAS.get(preset)
+    if not duraciones:
+        return muestras
+    resultado = muestras
+    desplazamiento = 0
+    largas = ('Hola', 'Escucha', 'Y por eso', 'Eso es imposible', 'Las reglas',
+              'Eliminé', 'Comprobé')
+    for i, (_, fin, texto) in enumerate(frases[:-1]):
+        siguiente_inicio = frases[i + 1][0]
+        # Los tiempos ya están en segundos; el corte queda en medio del
+        # silencio original entre ambas frases.
+        medio = (fin + siguiente_inicio) / 2
+        corte = int(round(medio * sr)) + desplazamiento
+        corte = max(0, min(corte, resultado.shape[-1]))
+        larga = texto.rstrip().endswith(':') or texto.startswith(largas)
+        cantidad = int(round(duraciones['larga' if larga else 'normal'] * sr))
+        silencio = np.zeros((*resultado.shape[:-1], cantidad), dtype=resultado.dtype)
+        resultado = np.concatenate((resultado[..., :corte], silencio,
+                                    resultado[..., corte:]), axis=-1)
+        desplazamiento += cantidad
+    return resultado
 
 
 def guardar_ajustes(**cambios):
@@ -61,6 +102,39 @@ def _archivo_temporal(datos, ext):
     f.write(datos)
     f.close()
     return f.name
+
+
+def _aplicar_efectos(mp3_bytes, preset, frases=None):
+    from pedalboard import (Pedalboard, PitchShift, LowShelfFilter, HighShelfFilter,
+                            HighpassFilter, LowpassFilter, Bitcrush, Compressor, Gain,
+                            Distortion, Reverb, Chorus)
+    from pedalboard.io import AudioFile
+
+    clases = {'PitchShift': PitchShift, 'LowShelfFilter': LowShelfFilter,
+              'HighShelfFilter': HighShelfFilter, 'HighpassFilter': HighpassFilter,
+              'LowpassFilter': LowpassFilter, 'Bitcrush': Bitcrush, 'Compressor': Compressor,
+              'Gain': Gain, 'Distortion': Distortion, 'Reverb': Reverb, 'Chorus': Chorus}
+    entrada = salida = None
+    try:
+        entrada = _archivo_temporal(mp3_bytes, '.mp3')
+        salida = tempfile.NamedTemporaryFile(delete=False, suffix='.wav').name
+        with AudioFile(entrada) as audio:
+            muestras = audio.read(audio.frames)
+            sr, canales = audio.samplerate, audio.num_channels
+        if frases:
+            muestras = _insertar_pausas(muestras, sr, frases, preset)
+        cadena = Pedalboard([clases[nombre](*args, **kwargs)
+                             for nombre, args, *extra in EFECTOS[preset]
+                             for kwargs in [extra[0] if extra else {}]])
+        procesado = cadena(muestras, sr)
+        with AudioFile(salida, 'w', sr, canales) as audio:
+            audio.write(procesado)
+        with open(salida, 'rb') as audio:
+            return audio.read()
+    finally:
+        for ruta in (entrada, salida):
+            if ruta and os.path.exists(ruta):
+                os.remove(ruta)
 
 
 def transcribir(audio):
@@ -115,15 +189,28 @@ def _hablar_f5(texto):
 
 
 def _hablar_edge(texto):
+    global _frases_ultimo
     import edge_tts
-    salida = tempfile.NamedTemporaryFile(delete=False, suffix='.mp3').name
-    try:
-        com = edge_tts.Communicate(texto, AJUSTES['voz_edge'], rate=AJUSTES.get('velocidad', '+0%'))
-        asyncio.run(com.save(salida))
-        with open(salida, 'rb') as f:
-            return f.read()
-    finally:
-        os.remove(salida)
+    voz, _, estilo = AJUSTES['voz_edge'].partition('@')
+    config = ESTILOS.get(estilo, {})
+    pitch = config.get('pitch', '+0Hz')
+    rate = AJUSTES.get('velocidad') or config.get('velocidad', '+0%')
+    com = edge_tts.Communicate(texto, voz, rate=rate, pitch=pitch,
+                               boundary='SentenceBoundary')
+
+    async def recolectar():
+        partes, frases = [], []
+        async for ch in com.stream():
+            if ch['type'] == 'audio':
+                partes.append(ch['data'])
+            elif ch['type'] == 'SentenceBoundary':
+                inicio = ch['offset'] / 10_000_000
+                fin = (ch['offset'] + ch['duration']) / 10_000_000
+                frases.append((inicio, fin, ch.get('text', '')))
+        return b''.join(partes), frases
+
+    audio, _frases_ultimo = asyncio.run(recolectar())
+    return audio
 
 
 def _hablar_pyttsx3(texto):
@@ -147,10 +234,35 @@ def _hablar_pyttsx3(texto):
 _hechos = {}
 
 
+def texto_con_estilo(texto):
+    _, _, estilo = AJUSTES['voz_edge'].partition('@')
+    if estilo == 'villano':
+        if AJUSTES.get('efecto_villano') == 'grabadora':
+            reemplazos = (
+                ('Así llegué al resultado.', 'Escucha con atención. Así es como llegué a la verdad.'),
+                ('Descarté ', 'Eliminé '), ('Confirmé ', 'Comprobé '),
+                ('Supongamos que ', 'Imagina, por un momento, que '),
+                ('Supongamos ', 'Imagina '),
+                ('Eso ya no se puede cumplir, es una contradicción.',
+                 'Eso es imposible. Una contradicción.'),
+                ('Por eso se descarta.', 'Y por eso, esa posibilidad ya no tiene salida.'),
+                ('Por eso tiene que ser cierta.', 'Y por eso, es la única verdad que queda en pie.'),
+            )
+            for original, dramatico in reemplazos:
+                texto = texto.replace(original, dramatico)
+            return ('Hola. Me has traído un problema. Y yo lo he resuelto, regla por regla. '
+                    + texto + ' Las reglas nunca mienten. La decisión de escucharlas, es tuya.')
+        return 'Veamos. ' + texto + ' Nada escapa a la lógica.'
+    return texto
+
+
 def hablar(texto):
     # regresa (audio, tipo, con qué se generó, errores); audio None si nada funcionó
     # errores también trae por qué fallaron las voces anteriores (para saber por qué suena robótica)
-    clave = (texto, AJUSTES['voz_edge'], AJUSTES.get('velocidad'), AJUSTES['f5_usar'])
+    texto = texto_con_estilo(texto)
+    _, _, estilo = AJUSTES['voz_edge'].partition('@')
+    preset = AJUSTES.get('efecto_villano', 'titan') if estilo == 'villano' else None
+    clave = (texto, AJUSTES['voz_edge'], AJUSTES.get('velocidad'), AJUSTES['f5_usar'], preset)
     if clave in _hechos:
         return _hechos[clave]
     errores = []
@@ -160,6 +272,14 @@ def hablar(texto):
         try:
             audio = funcion(texto)
             if audio:
+                if nombre == 'edge-tts' and preset:
+                    try:
+                        audio = _aplicar_efectos(audio, preset, _frases_ultimo)
+                        tipo = 'audio/wav'
+                    except ImportError:
+                        errores.append('pedalboard no está instalado; se usa audio sin efectos')
+                    except Exception as e:
+                        errores.append(f'efectos de voz fallaron: {e}')
                 _hechos[clave] = (audio, tipo, nombre, ' · '.join(errores) or None)
                 return _hechos[clave]
         except ImportError:

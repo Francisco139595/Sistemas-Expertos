@@ -4,6 +4,7 @@ import html
 import re
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 import almacen
 import voz
@@ -80,6 +81,23 @@ def al_elegir():
     # al elegir una base se carga su texto en el cuadro de reglas
     sel = st.session_state.sel
     st.session_state.kb = almacen.leer_borrador() if sel == BORR else almacen.leer(sel)
+    st.session_state.pop('aviso_guardado', None)
+
+
+def al_guardar():
+    sel = st.session_state.sel
+    kb = st.session_state.kb
+    guardado = almacen.leer_borrador() if sel == BORR else almacen.leer(sel)
+    nombre = 'borrador' if sel == BORR else sel
+    if kb.strip() == '' and guardado.strip() != '':
+        st.session_state.aviso_guardado = f'el cuadro está vacío: no se guardó para no borrar «{nombre}»'
+        return
+    if sel == BORR:
+        almacen.guardar_borrador(kb)
+    else:
+        almacen.guardar(sel, kb)
+    st.session_state.pop('aviso_guardado', None)
+    st.toast(f'guardado en «{nombre}»')
 
 
 def al_guardar_como():
@@ -223,17 +241,18 @@ with st.container(border=True):
     titulo_caja('reglas' + ('' if st.session_state.sel == BORR else f' · {esc(st.session_state.sel)}'))
     texto = st.text_area('reglas', height=150, key='kb', label_visibility='collapsed',
                          placeholder='Escribe las reglas y hechos en español...')
-    # guardado automático: el borrador o la base elegida
-    if st.session_state.sel == BORR:
-        almacen.guardar_borrador(texto)
-    elif texto != almacen.leer(st.session_state.sel):
-        almacen.guardar(st.session_state.sel, texto)
-    b1, b2, b3, b4 = st.columns([1, 2, 1.2, 1.2])
+    guardado = almacen.leer_borrador() if st.session_state.sel == BORR else almacen.leer(st.session_state.sel)
+    b1, bg, b2, b3, b4 = st.columns([1, 1, 2, 1.2, 1.2])
     b1.button('analizar', use_container_width=True)
+    bg.button('guardar', use_container_width=True, on_click=al_guardar)
     b2.text_input('nombre', key='nuevo_nombre', label_visibility='collapsed', placeholder='nombre de la base')
     b3.button('guardar como', use_container_width=True, on_click=al_guardar_como)
     b4.button('borrar base', use_container_width=True, on_click=al_borrar, disabled=st.session_state.sel == BORR)
-    linea('se guarda solo · si eliges una base, los cambios se guardan en su archivo', 'linea dim')
+    if st.session_state.get('aviso_guardado'):
+        linea(esc(st.session_state.aviso_guardado), 'linea F')
+    estado = '● cambios sin guardar' if texto != guardado else 'todo guardado'
+    clase_estado = 'linea F' if texto != guardado else 'linea dim'
+    linea(f'los cambios se guardan solo al presionar «guardar» · {estado}', clase_estado)
     with st.expander('agregar personaje o concepto (para las preguntas tipo Akinator)'):
         opciones_c = caracteristicas(texto)
         st.text_input('nombre del personaje o concepto', key='per_nombre', placeholder='se guarda como «es …»')
@@ -254,7 +273,7 @@ valid = [r for r in rules if r.f]
 if not rules:
     st.stop()
 
-CAJA_SCROLL = 'max-height:340px;overflow:auto'
+CAJA_SCROLL = 'max-height:420px;overflow:auto;padding-bottom:10px;box-sizing:border-box'
 
 # dominio de conocimiento: de qué trata la base
 with st.container(border=True):
@@ -434,27 +453,81 @@ def al_agregar_entendido():
         _agregar_frases(frases)
 
 
-VOZ_NOMBRES = list(voz.VOCES)
-
-
-def _voz_actual():
-    for k, v in voz.VOCES.items():
-        if v == voz.AJUSTES['voz_edge']:
-            return VOZ_NOMBRES.index(k)
-    return 0
-
-
 def al_cambiar_voz():
-    voz.guardar_ajustes(voz_edge=voz.VOCES[st.session_state.voz_sel], velocidad=f'{st.session_state.voz_vel:+d}%')
+    velocidad = f'{st.session_state.voz_vel:+d}%'
+    voz.guardar_ajustes(velocidad=velocidad)
 
 
-def decir(frase):
+EFECTOS_VILLANO = {'titán · profundo con eco': 'titan',
+                   'grabadora · terror distorsionado': 'grabadora'}
+
+
+def al_cambiar_efecto_villano():
+    voz.guardar_ajustes(efecto_villano=EFECTOS_VILLANO[
+        st.session_state.voz_efecto_villano_label])
+
+
+def presentador_animado(audio_bytes, tipo):
+    """Muestra al Juez y sincroniza su mandíbula con el audio generado."""
+    audio_uri = f'data:{tipo};base64,{base64.b64encode(audio_bytes).decode("ascii")}'
+    html_presentador = f'''<!doctype html><html><head><meta charset="utf-8"><style>
+*{{box-sizing:border-box}}body{{margin:0;background:transparent;color:#88ff99;font:12px Consolas,'Courier New',monospace}}
+.wrap{{width:480px;max-width:100%;margin:auto;text-align:center}}.tv{{position:relative;width:100%;height:360px;padding:15px;border-radius:23px;background:linear-gradient(135deg,#444 0%,#252729 23%,#17191a 75%,#3c3e3f);box-shadow:inset 0 0 0 2px #555,0 8px 22px #0009}}
+.screen{{height:100%;position:relative;overflow:hidden;border-radius:26px;background:radial-gradient(ellipse,#1b351f,#080606 75%);box-shadow:inset 0 0 38px 12px #000,inset 0 0 10px 2px #2ae25a55;animation:flicker 5s infinite;isolation:isolate}}
+.screen:before{{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0px,#0000 3px,#0005 4px),radial-gradient(ellipse,transparent 48%,#000b 100%);opacity:.65}}
+.screen:after{{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse,transparent 42%,#000d 100%);box-shadow:inset 0 0 25px 8px #000;}}
+.greenwash{{position:absolute;inset:0;z-index:1;pointer-events:none;background:rgba(0,150,50,.18);mix-blend-mode:multiply}}.picture{{position:absolute;inset:0;width:100%;height:100%;z-index:0;filter:saturate(.75) sepia(.42) hue-rotate(60deg) contrast(1.15);transform-origin:center}}
+#portrait{{filter:saturate(.75) sepia(.42) hue-rotate(60deg) contrast(1.15) }}
+#noise{{position:absolute;inset:0;width:100%;height:100%;z-index:2;opacity:.08;mix-blend-mode:screen;pointer-events:none}}
+.track{{position:absolute;left:0;width:100%;height:34px;top:100%;z-index:1;pointer-events:none;background:linear-gradient(180deg,#33ff5533,#bbffcc99 45%,#44ff6622 55%,transparent);box-shadow:0 0 15px #f22;overflow:hidden}}
+.track svg,.tear svg{{position:absolute;inset:0;width:100%;height:100%;filter:saturate(.75) sepia(.42) hue-rotate(60deg) contrast(1.15) drop-shadow(2px 0 #f22) drop-shadow(-2px 0 #0ff)}}
+.tear{{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}}.osd{{position:absolute;z-index:4;color:#efffee;text-shadow:0 0 5px #bff,0 0 9px #fff;font: bold 12px Consolas,'Courier New',monospace;pointer-events:none;letter-spacing:.08em}}
+#playOsd{{top:9px;left:12px}}#channel{{top:9px;right:12px}}#counter{{right:12px;bottom:9px}}#speed{{left:12px;bottom:9px}}
+.screen.starting .picture,.screen.starting #noise{{animation:powerOn .6s ease-out both}}.screen.ending .picture{{animation:powerOff .62s ease-in forwards}}.screen.ending #noise{{opacity:.08!important}}
+.screen.cut-static #noise{{opacity:1!important}}.screen.cut-black{{background:#000}}.screen.cut-black .picture,.screen.cut-black .track,.screen.cut-black .tear,.screen.cut-black .osd{{visibility:hidden}}
+.screen.roll .picture,.screen.roll .track,.screen.roll .tear{{animation:roll .25s ease-in-out}}
+.overlay{{position:absolute;z-index:4;inset:0;display:none;align-items:center;justify-content:center;background:#0008}}.overlay button,.controls button{{font:inherit;color:#88ff99;background:#0b160d;border:1px solid #308f45;padding:8px 12px;cursor:pointer;letter-spacing:.04em}}.bodycloth{{transform-origin:240px 300px;animation:breathe 5s ease-in-out infinite}}#head{{transform-origin:240px 190px}}#jaw{{transform-origin:240px 240px}}.lid{{fill:#10100f;opacity:0;transform:translateY(-28px);transform-box:fill-box;transition:transform 75ms steps(4,end),opacity 75ms}}.blinking .lid{{opacity:1;transform:translateY(0)}}@keyframes breathe{{0%,100%{{transform:scaleY(1)}}50%{{transform:scaleY(1.015)}}}}.controls{{height:36px;display:flex;align-items:center;justify-content:center;gap:8px;color:#777}}
+@keyframes flicker{{0%,96%,100%{{opacity:1}}97%{{opacity:.94}}98%{{opacity:1}}}}@keyframes static{{0%{{transform:translate(0,0)}}25%{{transform:translate(3%,-2%)}}50%{{transform:translate(-2%,2%)}}75%{{transform:translate(2%,1%)}}100%{{transform:translate(-1%,-2%)}}}}
+@keyframes powerOn{{0%{{transform:scaleY(.006)}}55%{{transform:scaleY(.012);filter:brightness(4)}}100%{{transform:scaleY(1)}}}}@keyframes powerOff{{0%{{transform:scaleY(1)}}65%{{transform:scaleY(.008);filter:brightness(4)}}100%{{transform:scale(.01,.008);filter:brightness(0)}}}}@keyframes roll{{0%{{transform:translateY(0)}}35%{{transform:translateY(-28%)}}100%{{transform:translateY(0)}}}}
+</style></head><body><div class="wrap"><div class="tv"><div class="screen" id="screen"><svg viewBox="0 0 480 330" role="img" aria-label="El Juez, una máscara de porcelana agrietada">
+<defs><radialGradient id="hood"><stop stop-color="#353a37"/><stop offset=".72" stop-color="#111513"/><stop offset="1" stop-color="#020403"/></radialGradient><linearGradient id="mask" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#d9ddda"/><stop offset="1" stop-color="#929894"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<g id="head"><g class="bodycloth"><path fill="#080707" d="M75 330Q88 293 135 278L163 266Q192 288 240 290Q288 288 317 266L345 278Q392 293 405 330Z"/><path fill="none" stroke="#1f2920" stroke-width="3" d="M143 286l-20 44m69-33-5 33m106-33 5 33m-1-47 20 47"/></g><path fill="url(#hood)" d="M94 330Q80 244 113 142Q132 65 240 39Q347 62 367 145Q401 244 383 330Z"/><path fill="#090c0b" d="M121 179Q137 78 240 62Q342 80 359 179L329 196Q311 109 240 101Q169 110 151 197Z"/>
+<path fill="url(#mask)" stroke="#777e79" stroke-width="2" d="M151 133Q164 99 240 94Q317 99 329 133L318 229Q308 263 240 277Q172 263 162 229Z"/>
+<!-- fine porcelain fractures --> <g fill="none" stroke="#737a75" stroke-width="1.4" opacity=".8"><path d="M190 113l-5 21 9 9-14 18 7 13-12 14"/><path d="M285 106l-8 19 10 12-12 16 6 13-13 12"/><path d="M240 105l-4 19 10 9-8 17 9 12-12 18"/><path d="M173 224l18 7 4 17 16 5M302 223l-16 9-4 17-17 6"/></g>
+<g id="eyes"><path fill="#050807" d="M173 166Q198 137 224 166Q203 191 177 180Z"/><path fill="#050807" d="M256 166Q282 137 307 166L303 180Q277 191 256 166Z"/><circle cx="199" cy="168" r="4" fill="#3dff6a" filter="url(#glow)"/><circle cx="281" cy="168" r="4" fill="#3dff6a" filter="url(#glow)"/><path class="lid" d="M170 145Q199 127 227 148L224 166Q199 144 173 166Z"/><path class="lid" d="M253 148Q281 127 310 145L307 166Q281 144 256 166Z"/></g>
+<path fill="#5b625d" d="M235 177l-8 28 14 4-4-31Z"/><path fill="none" stroke="#606762" stroke-width="2" d="M218 224q22 8 44 0"/>
+<!-- side hinges --> <g fill="#68716b" stroke="#c0c7c1" stroke-width="2"><circle cx="163" cy="241" r="8"/><circle cx="317" cy="241" r="8"/></g><g fill="#262c28"><circle cx="163" cy="241" r="3"/><circle cx="317" cy="241" r="3"/></g>
+<g id="jaw"><path fill="url(#mask)" stroke="#737a75" stroke-width="2" d="M165 239Q201 252 240 252Q280 252 315 239L308 267Q286 299 240 304Q194 299 172 267Z"/><path fill="none" stroke="#9aa19c" stroke-width="1.3" d="M190 267q50 18 100 0M213 281l-3 10m18-9v12m19-12v12m18-13 3 10"/><path fill="none" stroke="#737a75" d="M184 251l11 9-3 10m105-19-11 9 3 10"/></g></g></svg>
+<div class="greenwash"></div><div class="overlay" id="overlay"><button id="listen">▶ escuchar al Juez</button></div><canvas id="noise" width="160" height="120"></canvas><div class="track" id="track"></div><div class="tear" id="tear"></div><div class="osd" id="playOsd">PLAY ▶</div><div class="osd" id="channel">CH 03</div><div class="osd" id="counter">00:00:00</div><div class="osd" id="speed">SP</div></div></div><div class="controls"><button id="toggle">▶ reproducir</button><span>SEÑAL DE AUDIO · CRT</span></div><audio id="audio" src="{audio_uri}" preload="auto"></audio></div>
+<script>(()=>{{const a=document.getElementById('audio'),jaw=document.getElementById('jaw'),eyes=document.getElementById('eyes'),head=document.getElementById('head'),overlay=document.getElementById('overlay'),toggle=document.getElementById('toggle'),screen=document.getElementById('screen'),canvas=document.getElementById('noise'),g=canvas.getContext('2d'),track=document.getElementById('track'),tear=document.getElementById('tear'),portrait=document.querySelector('#screen svg'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;let ctx,analyser,source,data,smooth=0,playing=false,lastCut=0,silenceAt=0,started=performance.now(),headStarted=0;
+portrait.id='portrait';portrait.classList.add('picture');const clone=()=>{{const s=portrait.cloneNode(true);s.removeAttribute('id');s.classList.remove('picture');return s}};track.appendChild(clone());tear.appendChild(clone());
+function setup(){{if(!ctx){{ctx=new(window.AudioContext||window.webkitAudioContext)();analyser=ctx.createAnalyser();analyser.fftSize=256;source=ctx.createMediaElementSource(a);source.connect(analyser);analyser.connect(ctx.destination);data=new Uint8Array(analyser.fftSize)}}}}
+function hiss(){{try{{if(!ctx)return;const n=Math.floor(ctx.sampleRate*.12),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;const src=ctx.createBufferSource(),hp=ctx.createBiquadFilter(),gain=ctx.createGain();src.buffer=b;hp.type='highpass';hp.frequency.value=1800;gain.gain.value=.04;src.connect(hp);hp.connect(gain);gain.connect(ctx.destination);src.start()}}catch(e){{}}}}
+function cut(){{const now=performance.now();if(now-lastCut<1000)return;lastCut=now;screen.classList.add(Math.random()<.22?'cut-black':'cut-static');hiss();setTimeout(()=>screen.classList.remove('cut-black','cut-static'),80+Math.random()*220)}}
+async function play(){{try{{setup();await ctx.resume();await a.play();overlay.style.display='none';toggle.textContent='Ⅱ pausa';if(!screen.classList.contains('started')){{screen.classList.add('starting','started');setTimeout(()=>screen.classList.remove('starting'),620)}}}}catch(e){{overlay.style.display='flex'}}}}
+function setup(){{if(!ctx){{ctx=new(window.AudioContext||window.webkitAudioContext)();analyser=ctx.createAnalyser();analyser.fftSize=256;source=ctx.createMediaElementSource(a);source.connect(analyser);analyser.connect(ctx.destination);data=new Uint8Array(analyser.fftSize)}}}}
+async function play(){{try{{setup();await ctx.resume();await a.play();overlay.style.display='none';toggle.textContent='Ⅱ pausa'}}catch(e){{overlay.style.display='flex'}}}}
+toggle.onclick=()=>a.paused?play():a.pause();document.getElementById('listen').onclick=play;a.onplay=()=>{{playing=true;headStarted=performance.now();toggle.textContent='Ⅱ pausa'}};a.onpause=()=>{{playing=false;toggle.textContent='▶ reproducir'}};
+function frame(t){{let rms=0;if(analyser&&playing){{analyser.getByteTimeDomainData(data);let sum=0;for(const v of data){{const x=(v-128)/128;sum+=x*x}}rms=Math.sqrt(sum/data.length)}}smooth+=(Math.min(1,rms*7)-smooth)*(rms>smooth?.42:.12);jaw.style.transform=`translateY(${{smooth*24}}px) rotate(${{Math.sin(t/90)*smooth*2}}deg)`;eyes.style.filter=`drop-shadow(0 0 ${{2+smooth*22}}px #3dff6a)`;const elapsed=headStarted?t-headStarted:99999,lean=elapsed<1500?-8+(elapsed/1500)*5:-3;head.style.transform=`translateX(${{window.jerkX||0}}px) rotate(${{lean+Math.sin(t/900)*1.5+(window.jerkA||0)}}deg)`;document.querySelector(".bodycloth").style.transform=`scaleY(${{1+smooth*.015}})`;
+const im=g.createImageData(160,120);for(let i=0;i<im.data.length;i+=4){{const v=Math.random()*255;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}}g.putImageData(im,0,0);const band=((t-started)%7000)/7000;track.style.top=`calc(${{(1-band)*100}}% - 34px)`;track.firstChild.style.clipPath=`inset(${{(1-band)*100}}% 0 ${{band*100}}% 0)`;track.firstChild.style.transform=`translateX(${{6+Math.random()*9}}px)`;
+portrait.style.filter=`saturate(.75) sepia(.42) hue-rotate(60deg) contrast(1.15)`;if(t>started+3000)document.getElementById('playOsd').style.opacity=1;else document.getElementById('playOsd').style.opacity=Math.floor(t/250)%2?1:.35;
+document.getElementById('counter').textContent=new Date(a.currentTime*1000).toISOString().slice(11,19);if(playing&&rms<.012){{if(!silenceAt)silenceAt=t;if(t-silenceAt>600){{cut();silenceAt=t}}}}else silenceAt=0;
+if(!reduced&&t>(window.nextBlink||t+3000+Math.random()*4000)){{window.nextBlink=t+3000+Math.random()*4000;eyes.classList.add("blinking");setTimeout(()=>eyes.classList.remove("blinking"),150);if(Math.random()<.25)setTimeout(()=>{{eyes.classList.add("blinking");setTimeout(()=>eyes.classList.remove("blinking"),150)}},220)}}if(!reduced&&t>(window.nextJerk||t+2000+Math.random()*3000)){{window.nextJerk=t+2000+Math.random()*3000;const d=(Math.random()<.5?-1:1)*(2+Math.random()*3),x=(Math.random()<.5?-1:1)*(2+Math.random()*2);head.style.transition="transform 90ms steps(2,end)";head.style.transform=`translateX(${{x}}px) rotate(${{d}}deg)`;setTimeout(()=>{{head.style.transform="rotate(-3deg)"}},110)}}if(!reduced&&t>(window.nextTear||t+2000+Math.random()*4000)){{window.nextTear=t+2000+Math.random()*4000;tear.innerHTML='';for(let i=0,n=3+Math.floor(Math.random()*4);i<n;i++){{const s=clone(),top=Math.random()*90,height=2+Math.random()*9;s.style.clipPath=`inset(${{top}}% 0 ${{100-top-height}}% 0)`;s.style.transform=`translateX(${{(Math.random()<.5?-1:1)*(5+Math.random()*20)}}px)`;tear.appendChild(s)}}setTimeout(()=>tear.innerHTML='',150+Math.random()*250)}}
+if(!reduced&&t>(window.nextRoll||t+10000+Math.random()*5000)){{window.nextRoll=t+10000+Math.random()*5000;screen.classList.add('roll');setTimeout(()=>screen.classList.remove('roll'),260)}}if(t>(window.nextCut||t+4000+Math.random()*5000)){{window.nextCut=t+4000+Math.random()*5000;cut()}}requestAnimationFrame(frame)}}
+a.onended=()=>{{playing=false;screen.classList.add('ending');setTimeout(()=>{{screen.classList.remove('ending');screen.classList.add('cut-static');g.clearRect(0,0,160,120);toggle.textContent='▶ reproducir'}},650)}};requestAnimationFrame(frame);play()}})();</script></body></html>'''
+    components.html(html_presentador, height=470, scrolling=False)
+
+
+def decir(frase, animado=False):
     # genera el audio y lo reproduce solo; dice con qué voz salió
     audio, tipo, motor_voz, error = voz.hablar(frase)
     if not audio:
         linea(f'no se pudo generar la voz: {esc(error)}', 'linea F')
         return
-    st.audio(audio, format=tipo, autoplay=True)
+    if animado:
+        presentador_animado(audio, tipo)
+    else:
+        st.audio(audio, format=tipo, autoplay=True)
     if motor_voz == 'voz de Windows':
         linea(f'voz de Windows (robótica) porque la voz neural no funcionó: {esc(error or "")} · '
               f'revisa el internet o actualiza con  py -3.12 -m pip install -U edge-tts', 'linea F')
@@ -470,11 +543,15 @@ with st.container(border=True):
                   placeholder='o escribe la pista como viene, con tus palabras, y da clic en interpretar')
     t2.button('interpretar', use_container_width=True, on_click=al_interpretar_texto)
     st.checkbox('agregar automáticamente lo que entienda', key='voz_auto', value=True)
-    v1, v2, v3 = st.columns([2.6, 1.6, 1.2])
-    v1.selectbox('voz con la que habla el programa', VOZ_NOMBRES, index=_voz_actual(), key='voz_sel', on_change=al_cambiar_voz)
+    v1, v2, v3 = st.columns([2.6, 2.2, 1.2])
     vel_actual = int(re.sub(r'[^\d-]', '', voz.AJUSTES.get('velocidad', '0')) or 0)
-    v2.slider('velocidad (%)', -30, 30, vel_actual, 5, key='voz_vel', on_change=al_cambiar_voz)
-    v3.markdown('<div style="height:28px"></div>', unsafe_allow_html=True)
+    v1.slider('velocidad (%)', -30, 30, vel_actual, 5, key='voz_vel', on_change=al_cambiar_voz)
+    actual_preset = voz.AJUSTES.get('efecto_villano', 'titan')
+    etiquetas = list(EFECTOS_VILLANO)
+    v2.selectbox('efecto de villano', etiquetas,
+                 index=list(EFECTOS_VILLANO.values()).index(actual_preset)
+                 if actual_preset in EFECTOS_VILLANO.values() else 0,
+                 key='voz_efecto_villano_label', on_change=al_cambiar_efecto_villano)
     if v3.button('probar voz', use_container_width=True):
         decir('Hola. Así sueno cuando te doy la respuesta.')
     if st.session_state.get('voz_error'):
@@ -548,6 +625,62 @@ def respuesta_en_voz(validas):
     return ' '.join(partes)
 
 
+def paso_hablado(paso):
+    # convierte los pasos del motor a frases naturales para decirlas en voz alta
+    m = re.fullmatch(r'R(\d+) es un hecho: (.+)', paso, re.IGNORECASE)
+    if m:
+        return f'Sé que {m.group(2)}, porque es un hecho de la base, la regla {m.group(1)}.'
+    m = re.fullmatch(r'se supone h(\d+): (.+)', paso, re.IGNORECASE)
+    if m:
+        return f'Supongamos que {m.group(2)}.'
+    m = re.fullmatch(r'se supone lo contrario de h\d+: (.+)', paso, re.IGNORECASE)
+    if m:
+        return f'Supongamos que {m.group(1)}.'
+    m = re.fullmatch(r'como (.+), por R(\d+) → (.+)', paso, re.IGNORECASE)
+    if m:
+        return f'Como {m.group(1)}, por la regla {m.group(2)}, entonces {m.group(3)}.'
+    m = re.fullmatch(r'✕ pero R(\d+) dice «(.+)», y con lo anterior ya no se puede cumplir: contradicción', paso, re.IGNORECASE)
+    if m:
+        return f'Pero la regla {m.group(1)} dice: {m.group(2)}. Eso ya no se puede cumplir, es una contradicción.'
+    m = re.fullmatch(r'✕ pero eso contradice h(\d+): contradicción', paso, re.IGNORECASE)
+    if m:
+        return f'Pero eso contradice la hipótesis {m.group(1)}.'
+    m = re.fullmatch(r'R(\d+): (.+)', paso, re.IGNORECASE)
+    if m:
+        return f'La regla {m.group(1)}: {m.group(2)}.'
+    texto = paso.replace('→', '').replace('✕', '').replace('«', '').replace('»', '')
+    texto = texto.replace('¬', 'no ')
+    texto = re.sub(r'R(\d+)', r'la regla \1', texto)
+    texto = texto.strip()
+    return texto if texto.endswith('.') else texto + '.'
+
+
+def explicacion_en_voz(validas, EXPL):
+    partes = ['Así llegué al resultado.', respuesta_en_voz(validas)]
+    for h in validas:
+        estado = h['estado']
+        if estado not in ('DESCARTADA', 'CONFIRMADA'):
+            continue
+        num = re.fullmatch(r'h(\d+)', h['nombre'], re.IGNORECASE)
+        nombre = f'la hipótesis {num.group(1)}' if num else h['nombre']
+        if estado == 'DESCARTADA':
+            partes.append(f'Descarté {nombre}, que {h["frase"]}.')
+            cierre = 'Por eso se descarta.'
+        else:
+            partes.append(f'Confirmé {nombre}, que {h["frase"]}. Para comprobarlo supuse lo contrario.')
+            cierre = 'Por eso tiene que ser cierta.'
+        e = EXPL.get(h['nombre'])
+        if e:
+            partes.extend(paso_hablado(p) for p in e['pasos'])
+            partes.append(cierre)
+    posibles = [h for h in validas if h['estado'] == 'POSIBLE']
+    if posibles:
+        ns = y_lista([f'h{re.fullmatch(r"h(\d+)", h["nombre"], re.IGNORECASE).group(1)}' if re.fullmatch(r'h(\d+)', h['nombre'], re.IGNORECASE) else h['nombre'] for h in posibles])
+        nums = re.sub(r'\bh(\d+)\b', r'hipótesis \1', ns, flags=re.IGNORECASE)
+        partes.append(f'Las {nums} siguen siendo posibles: ninguna regla las descarta ni las obliga.' if len(posibles) > 1 else f'La {nums} sigue siendo posible: ninguna regla la descarta ni la obliga.')
+    return ' '.join(partes)
+
+
 # 2) hipótesis: cuáles siguen siendo posibles
 with st.container(border=True):
     titulo_caja('hipótesis')
@@ -597,14 +730,20 @@ with st.container(border=True):
 
         # respuesta hablada
         frase_resp = respuesta_en_voz(validas)
-        r1, r2 = st.columns([1.4, 4])
+        r1, r2, r3 = st.columns([1.4, 1.6, 3.2])
         boton = r1.button('escuchar respuesta', use_container_width=True)
+        explicar_boton = r2.button('explicar con voz', use_container_width=True)
         por_pista = st.session_state.pop('decir', False)
         confirmacion = st.session_state.pop('confirmar', '')
-        r2.markdown(f'<div class="linea dim" style="padding-top:6px">«{esc(frase_resp)}»</div>', unsafe_allow_html=True)
+        r3.markdown(f'<div class="linea dim" style="padding-top:6px">«{esc(frase_resp)}»</div>', unsafe_allow_html=True)
         if boton or por_pista:
             # un solo audio: primero lo que entendió de la pista y después las opciones que quedan
             decir((confirmacion + ' ' if por_pista and confirmacion else '') + frase_resp)
+        if explicar_boton:
+            texto_explicacion = explicacion_en_voz(validas, EXPL)
+            decir(texto_explicacion, animado=True)
+            with st.expander('texto de la explicación'):
+                linea(esc(texto_explicacion))
     else:
         linea('no hay hipótesis · agrégalas aquí abajo, o en el archivo con renglones que empiecen con  # h1:', 'linea dim')
     h1c, h2c = st.columns([4.2, 1.2])
@@ -927,7 +1066,8 @@ def mostrar_svg(svg, W):
                 f'zoom: {"ajustado" if zoom == 0 else str(zoom) + "%"}</div>', unsafe_allow_html=True)
     # display:block + margin auto: centrado si cabe, y si es más grande se puede desplazar hasta la orilla
     if zoom == 0:
-        estilo = f'display:block;margin:0 auto;width:100%;max-width:{W:.0f}px'
+        ancho = max(W * 0.6, min(W, 1070))
+        estilo = f'display:block;margin:0 auto;width:{ancho:.0f}px;max-width:none'
     else:
         estilo = f'display:block;margin:0 auto;width:{W * zoom / 100:.0f}px;max-width:none'
     st.markdown(f'<div style="overflow:auto;max-height:900px;border:1px solid #222">'
@@ -944,6 +1084,24 @@ def resumen_letras(lits, cuantas=5):
     if len(lits) > cuantas:
         txt += f', … (+{len(lits) - cuantas})'
     return txt
+
+
+def agrupar_cierres_texto(texto):
+    """Compacta cierres repetidos en la descripción que genera el motor."""
+    patron = re.compile(r'(se cierra: )(.*?)(?=(?: · fin)|$)')
+
+    def compactar(coincidencia):
+        cierres = coincidencia.group(2).split('; ')
+        cantidades = {}
+        for cierre in cierres:
+            cantidades[cierre] = cantidades.get(cierre, 0) + 1
+        resumen = '; '.join(
+            f'{cierre} (×{cantidad})' if cantidad > 1 else cierre
+            for cierre, cantidad in cantidades.items()
+        )
+        return coincidencia.group(1) + resumen
+
+    return patron.sub(compactar, texto)
 
 
 def dibujar_arbol_rapido(arbol, paso, hl):
@@ -1111,6 +1269,7 @@ with st.container(border=True):
                 msg += f' · se cierra: {L[d["cerrada"]]} y ¬{L[d["cerrada"]]}'
             if d['modelo'] is not None:
                 msg += f' · rama abierta → M{d["modelo"] + 1}'
+        msg = agrupar_cierres_texto(msg)
         linea(esc(msg), 'linea dim')
         linea(f'cláusulas: {res["clausulas"]} · nodos: {len(arbol)} · ramas cerradas: {res["cerradas"]} · '
               f'tiempo: {res["segundos"]} s' + (' · se dibujan los primeros nodos' if res['arbol_cortado'] else '') +
@@ -1193,6 +1352,7 @@ with st.container(border=True):
             msg = f'paso {step}: se aplica {lg["src"] + " = " if lg["src"] else ""}{lg["str"]} ({lg["rule"]}), {como}'
             if lg['closed']:
                 msg += ' · se cierra: ' + '; '.join(' y '.join(c) for c in lg['closed'])
+            msg = agrupar_cierres_texto(msg)
         if T['done']:
             msg += ' · fin'
         linea(esc(msg), 'linea dim')
@@ -1321,8 +1481,9 @@ with st.container(border=True):
                 clave = tuple(v)
                 igual = f'&nbsp;&nbsp;<span class="dim">(igual a M{vistos[clave]})</span>' if clave in vistos else ''
                 vistos.setdefault(clave, i + 1)
-                linea('')
-                mostrar_modelo(i, v, igual)
+                nv, nf, nx = v.count('V'), v.count('F'), v.count(None)
+                with st.expander(f'M{i + 1} · {nv} verdaderas · {nf} falsas · {nx} da igual', expanded=(i == 0)):
+                    mostrar_modelo(i, v, igual)
     else:
         # resultado del método rápido
         res = resolver(texto)

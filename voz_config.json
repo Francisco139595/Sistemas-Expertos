@@ -1,8 +1,9 @@
 {
   "whisper_modelo": "small",
   "whisper_dispositivo": "auto",
-  "voz_edge": "es-MX-DaliaNeural",
-  "velocidad": "-5%",
+  "voz_edge": "es-MX-JorgeNeural@villano",
+  "velocidad": "+5%",
+  "efecto_villano": "grabadora",
   "f5_usar": false,
   "f5_modelo": {
     "model": "E2TTS_Base"
