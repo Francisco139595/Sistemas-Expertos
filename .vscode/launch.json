@@ -6,15 +6,37 @@
       "type": "debugpy",
       "request": "launch",
       "module": "streamlit",
-      "args": ["run", "app.py"],
-      "cwd": "${workspaceFolder}",
+      "args": [
+        "run",
+        "app.py"
+      ],
+      "cwd": "${workspaceFolder}/3er-parcial",
       "justMyCode": true
     },
     {
       "name": "Probar solo el motor (consola)",
       "type": "debugpy",
       "request": "launch",
-      "program": "${workspaceFolder}/motor.py",
+      "program": "${workspaceFolder}/3er-parcial/motor.py",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Motor de inferencia (Streamlit) (2do parcial)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "streamlit",
+      "args": [
+        "run",
+        "app.py"
+      ],
+      "cwd": "${workspaceFolder}/2do-parcial",
+      "justMyCode": true
+    },
+    {
+      "name": "Probar solo el motor (consola) (2do parcial)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/2do-parcial/motor.py",
       "console": "integratedTerminal"
     }
   ]
