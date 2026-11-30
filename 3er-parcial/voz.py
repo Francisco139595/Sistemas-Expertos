@@ -2,7 +2,7 @@
 # Interfaz de voz (VUI)
 #   oír:   Whisper (faster-whisper, local) y si no está instalado, Google (necesita internet)
 #   hablar: F5-TTS / E2-TTS (local, necesita voz de referencia) y si no, edge-tts (voz neural de
-#           Microsoft, necesita internet) y si no, pyttsx3 (voz de Windows, sin internet)
+#           Microsoft, necesita internet) y si no, pyttsx3 (voz local, sin internet)
 import asyncio
 import io
 import json
@@ -268,7 +268,7 @@ def hablar(texto):
     errores = []
     for nombre, funcion, tipo in (('F5-TTS', _hablar_f5, 'audio/wav'),
                                   ('edge-tts', _hablar_edge, 'audio/mp3'),
-                                  ('voz de Windows', _hablar_pyttsx3, 'audio/wav')):
+                                  ('voz local (pyttsx3)', _hablar_pyttsx3, 'audio/wav')):
         try:
             audio = funcion(texto)
             if audio:

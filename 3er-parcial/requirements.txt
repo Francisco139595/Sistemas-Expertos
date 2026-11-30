@@ -2,7 +2,7 @@ streamlit>=1.40
 # voz (oír): Whisper local y, de respaldo, Google
 faster-whisper
 SpeechRecognition
-# voz (hablar): edge-tts (voz neural) y, de respaldo, la voz de Windows
+# voz (hablar): edge-tts (voz neural) y, de respaldo, voz local con pyttsx3 (en Linux usa espeak-ng)
 edge-tts
 pyttsx3
 # opcional: F5-TTS / E2-TTS (pesado, mejor con tarjeta NVIDIA)

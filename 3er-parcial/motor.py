@@ -1535,6 +1535,121 @@ def interpretar_pista(texto, atoms, minimo=0.6):
     return resultados
 
 
+def interpretar_dictado(texto, atoms):
+    """Interpreta una transcripción de voz y la devuelve en frases del vocabulario."""
+    original = texto.strip()
+    t = norm(original).strip()
+    pregunta_pista = original.startswith(('¿', '¡')) or original.endswith(('?', '!'))
+    t = re.sub(r'^[¿¡]+|[¿¡?!.;,]+$', '', t).strip()
+
+    def mapear(frase):
+        palabras_frase = _palabras(frase)
+        # Formulaciones habituales del auto que suelen describir el mismo
+        # átomo, aunque la base tenga además un descubrimiento literal.
+        if 'bateria' in norm(frase) and 'auto' in norm(frase):
+            objetivo = next((a for a in atoms if 'carga' in _palabras(a.meaning) and 'bateria' in norm(a.meaning)), None)
+            if objetivo and not any(w in NEGACIONES for w in re.findall(r'[a-zñ0-9]+', norm(frase))):
+                return objetivo.meaning[0].upper() + objetivo.meaning[1:], .8, False
+        if 'gasolina' in palabras_frase and 'tanque' not in norm(frase):
+            objetivo = next((a for a in atoms if 'gasolina' in norm(a.meaning) and 'tanque' in norm(a.meaning)), None)
+            if objetivo: return objetivo.meaning[0].upper() + objetivo.meaning[1:], .8, False
+        res = interpretar_pista(frase, atoms)
+        if len(res) == 1 and res[0].get('frase'):
+            return res[0]['frase'], res[0]['confianza'], False
+        # El dictado suele anteponer el sujeto («el auto tiene batería») o
+        # cambiar el orden de una frase («tiene gasolina»); puntúa cobertura
+        # del contenido y mantiene explícita la negación.
+        dichas = [w for w in _palabras(frase) if w not in NEGACIONES and w not in {'auto', 'tanque', 'bateria'}]
+        if 'bateria' in norm(frase): dichas.append('bateria')
+        negada = sum(w in NEGACIONES for w in re.findall(r'[a-zñ0-9]+', norm(frase))) % 2 == 1
+        mejor, elegida = 0.0, None
+        for atom in atoms:
+            candidatas = [w for w in _palabras(atom.meaning) if w not in NEGACIONES]
+            if 'gasolina' in dichas and 'tanque' in norm(atom.meaning):
+                candidatas = ['tiene', 'gasolina']
+            if 'bateria' in dichas and 'bateria' in norm(atom.meaning):
+                candidatas = [w for w in candidatas if w not in {'carga'}] + ['bateria']
+            p = _puntaje(dichas, candidatas)
+            if p > mejor: mejor, elegida = p, atom
+        if elegida is not None and mejor >= .6:
+            frase_atomo = elegida.meaning
+            neg_atomo = any(w in NEGACIONES for w in re.findall(r'[a-zñ0-9]+', norm(frase_atomo)))
+            if negada != neg_atomo: frase_atomo = negar(elegida)
+            return frase_atomo[0].upper() + frase_atomo[1:], round(mejor, 2), False
+        return frase.strip().rstrip('.,;'), (res[0]['confianza'] if res else 0.0), True
+
+    def dividir(frase):
+        return [p.strip() for p in re.split(r'\s+(?:y|e|o|ni)\s+|\s*,\s*', frase) if p.strip()]
+
+    # Busca una división que maximice el parecido de ambas partes con átomos.
+    def corte(frase):
+        palabras = frase.split()
+        mejor = None
+        for i in range(1, len(palabras)):
+            a, b = ' '.join(palabras[:i]), ' '.join(palabras[i:])
+            ra, rb = interpretar_pista(a, atoms), interpretar_pista(b, atoms)
+            ca = max((x['confianza'] for x in ra), default=0)
+            cb = max((x['confianza'] for x in rb), default=0)
+            puntuacion = (ca + cb) / 2
+            if mejor is None or puntuacion > mejor[0]:
+                mejor = (puntuacion, a, b)
+        return mejor
+
+    tipo, prem, conc = 'hecho', [], []
+    regla_match = None
+    prefixes = ('si ', 'cuando ', 'siempre que ', 'en caso de que ', 'mientras ')
+    conjunctions = (' entonces ', ', entonces ', ', ')
+    for pref in prefixes:
+        if t.startswith(pref):
+            body = t[len(pref):]
+            m = re.match(r'^(.*?)(?:\s*,\s*(?:entonces\s+)?|\s+entonces\s+)(.+)$', body)
+            if m: regla_match = (m.group(1), m.group(2))
+            if regla_match is None:
+                c = corte(body)
+                if c and c[0] >= .6: regla_match = (c[1], c[2])
+                elif c: regla_match = (c[1], c[2])
+            if regla_match: break
+    if regla_match is None:
+        pats = [(r'^(.*?)\s+por lo tanto\s+(.*)$', 1, 2), (r'^(.*?)\s+por eso\s+(.*)$',1,2),
+                (r'^(.*?)\s+asi que\s+(.*)$',1,2),(r'^(.*?)\s+en consecuencia\s+(.*)$',1,2),
+                (r'^(.*?)\s+implica(?: que)?\s+(.*)$',1,2),(r'^(.*?)\s+hace que\s+(.*)$',1,2),
+                (r'^(.*?)\s+porque\s+(.*)$',2,1),(r'^(.*?)\s+ya que\s+(.*)$',2,1),
+                (r'^(.*?)\s+puesto que\s+(.*)$',2,1),(r'^(.*?)\s+debido a que\s+(.*)$',2,1),
+                (r'^(.*?)\s+solo si\s+(.*)$',1,2),(r'^(.*?)\s+cuando\s+(.*)$',2,1),
+                (r'^(.*?)\s+si\s+(.*)$',2,1)]
+        for pat, pi, ci in pats:
+            m = re.match(pat, t)
+            if m:
+                regla_match = (m.group(pi), m.group(ci)); break
+    interrog = ('que ', 'quien ', 'cuando ', 'donde ', 'como ', 'cual ', 'cuanto ', 'es verdad que ', 'se puede ', 'puedo saber si ')
+    es_pregunta = (pregunta_pista or t.startswith(interrog)) and ' entonces ' not in t
+    if regla_match:
+        tipo = 'regla'
+        p_raw, c_raw = regla_match
+        p_raws, c_raws = dividir(p_raw), dividir(c_raw)
+        prem, conc = [], []
+        nuevas, confs = [], []
+        for raw, destino in [(x, prem) for x in p_raws] + [(x, conc) for x in c_raws]:
+            frase, conf, nueva = mapear(raw)
+            destino.append(frase[0].lower() + frase[1:] if frase else frase); confs.append(conf)
+            if nueva: nuevas.append(raw)
+        canon = 'Si ' + ' y '.join(prem) + ' entonces ' + ' y '.join(conc)
+        confidence = min(confs, default=0.0)
+    elif es_pregunta:
+        tipo='pregunta'; raw = t
+        raw = re.sub(r'^(?:es verdad que|se puede|puedo saber si)\s+', '', raw)
+        fr, confidence, nueva = mapear(raw); canon=fr
+        nuevas=[raw] if nueva else []; prem=[]; conc=[]
+    else:
+        tipo='hecho'; nuevos=[]; vals=[]; confs=[]
+        for raw in dividir(t):
+            fr, conf, nueva = mapear(raw); vals.append(fr); confs.append(conf)
+            if nueva: nuevos.append(raw)
+        canon='\n'.join(vals); confidence=min(confs, default=0.0); nuevas=nuevos; prem=[]; conc=[]
+    return {'tipo': tipo, 'canonico': canon, 'premisas': prem, 'conclusiones': conc,
+            'nuevas': nuevas, 'confianza': round(confidence, 2)}
+
+
 def formula_de(atoms, frase):
     # traduce una frase usando los átomos que ya tiene la base
     cx = Ctx()
@@ -1690,6 +1805,11 @@ def hipotesis_juego(text, atoms, rules):
     return [{'nombre': f'h{i + 1}', 'frase': atoms[a].meaning, 'f': ('atom', a)} for i, a in enumerate(metas)], 'reglas'
 
 
+def reglas_juego(rules):
+    """Solo reglas declaradas: excluye hechos sueltos/descubrimientos del archivo."""
+    return [r for r in rules if r.f and r.f[0] in ('imp', 'iff', 'or')]
+
+
 def atomos_de(f, acc=None):
     acc = set() if acc is None else acc
     if f[0] == 'atom':
@@ -1700,18 +1820,26 @@ def atomos_de(f, acc=None):
     return acc
 
 
-def preguntables(rules, n, hips, cerrado):
+def preguntables(rules, n, hips, cerrado, solo_observables=False):
     # letras que se le pueden preguntar al usuario
     en_hip = set()
     for h in hips:
         atomos_de(h['f'], en_hip)
     concluidas = set()
-    if cerrado:
-        for r in rules:
-            if r.f and r.f[0] == 'imp':
-                for l in lista_y(r.f[2]) or lista_o(r.f[2]) or []:
-                    concluidas.add(l[0])
-    return [a for a in range(n) if a not in en_hip and a not in concluidas]
+    premisas = set()
+    for r in rules:
+        if r.f and r.f[0] == 'imp':
+            for l in atomos_de(r.f[2]):
+                concluidas.add(l)
+            premisas.update(atomos_de(r.f[1]))
+        elif r.f and r.f[0] == 'iff':
+            premisas.update(atomos_de(r.f[1:]))
+    if solo_observables:
+        # nunca se pregunta por la hipótesis misma: sería darle la respuesta al juego
+        observables = premisas - concluidas - en_hip
+        if observables:
+            return [a for a in range(n) if a in observables]
+    return [a for a in range(n) if a not in en_hip and (not cerrado or a not in concluidas)]
 
 
 def pregunta_texto(atom):
@@ -1719,11 +1847,15 @@ def pregunta_texto(atom):
     return '¿' + t[0].upper() + t[1:] + '?'
 
 
-def estado_juego(atoms, rules, hips, respuestas, cerrado):
+def estado_juego(atoms, rules, hips, respuestas, cerrado, exclusivas=False):
     # respuestas: lista de (letra, True/False/None)
     n = len(atoms)
     base = [r for r in rules if r.f]
     extra = mundo_cerrado(base, atoms) if cerrado else []
+    if exclusivas:
+        for i, h in enumerate(hips):
+            for otra in hips[i + 1:]:
+                extra.append(Hecho(('not', ('and', h['f'], otra['f'])), 'hipótesis excluyentes'))
     resp = []
     for i, (a, v) in enumerate(respuestas):
         if v is None:
