@@ -242,12 +242,21 @@ def parse(seg, ctx):
 
     # ∨  «o», «u», «o bien»
     s = seg
-    if re.match(r'^(o|u)\s', n) and first_top(seg.sl(2), W('o|u')):
+    if re.match(r'^o bien\s', n) and first_top(seg.sl(7), W('o bien|o|u')):
+        s = seg.sl(7)  # «o bien P o bien Q»
+    elif re.match(r'^(o|u)\s', n) and first_top(seg.sl(2), W('o|u')):
         s = seg.sl(2)  # «o P o Q»
     parts, cnt = split_top(s, W('o bien|o|u'))
     if cnt:
         if len(parts) < 2:
             raise ValueError('A la «o» le falta una de sus dos partes.')
+        # lista «A, B o C»: las comas antes de la «o» también son «o»,
+        # salvo que esa parte tenga su propio «y» («A, B y C o D» = (A ∧ B ∧ C) ∨ D)
+        conj = W('y|e|pero|aunque|ademas|sin embargo')
+        lista = []
+        for p in parts[:-1]:
+            lista += [p] if first_top(p, conj) else split_top(p, re.compile(','))[0]
+        parts = lista + [parts[-1]]
         f = parse(parts[0], ctx)
         for p in parts[1:]:
             f = Bin('or', f, parse(p, ctx))
