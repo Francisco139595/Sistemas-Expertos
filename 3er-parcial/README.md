@@ -24,11 +24,12 @@ pip install -r 3er-parcial/requirements.txt
 cd 3er-parcial
 streamlit run app.py
 ```
-Se abre en `http://localhost:8501`. Para la voz en Linux: `pyttsx3` necesita `espeak-ng` (`sudo apt install espeak-ng`), y el micrófono lo proporciona el navegador.
+Se abre en `http://localhost:8501`. Para la voz en Linux: `pyttsx3` necesita `espeak-ng` (`sudo apt install espeak-ng`), y el micrófono lo proporciona el navegador. `pedalboard` (incluido en `requirements.txt`) aplica los efectos de la «voz de villano» (tono grave y reverberación); si no se instala, la app habla con voz normal.
 
 ### Windows
-Ejecutar en la carpeta `3er-parcial`:
+Desde la carpeta raíz del repositorio:
 ```bash
+cd 3er-parcial
 py -3.12 -m pip install -r requirements.txt
 py -3.12 -m streamlit run app.py
 ```
@@ -77,6 +78,9 @@ La voz se elige en el recuadro de voz (se guarda en `voz_config.json`). - `whisp
 5. **Voz:** dictar «cuando el tanque no tiene gasolina el auto no arranca» (regla) y «¿gira el motor al dar contacto?» (pregunta); el programa dice en voz lo que entendió y la respuesta.
 6. **Akinator hacia adelante:** contestar «no gira el motor al dar contacto» y «no tiene carga la batería» → Respuesta: está descargada la batería.
 7. **Akinator hacia atrás:** meta h1; elegir «tiene carga la batería» → «no se puede llegar a la meta»; deshacer y elegir «no tiene carga la batería» → Meta demostrada.
+
+## Video demostrativo
+**Video (2–3 min):** [ver en YouTube](PENDIENTE_ENLACE) — instalación, encadenamiento hacia adelante, hacia atrás y voz.
 
 ## Componentes del sistema experto
 - **Dominio de conocimiento**: primera línea de comentario del .txt; se muestra en su recuadro.
