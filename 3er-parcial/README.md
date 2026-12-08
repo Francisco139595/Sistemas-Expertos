@@ -88,7 +88,7 @@ La voz se elige en el recuadro de voz (se guarda en `voz_config.json`). - `whisp
 7. **Akinator:** pensar en un personaje de DC, pulsar «empezar» y contestar hasta que diga «Respuesta: …».
 
 ## Video demostrativo
-**Video (2–3 min):** [ver en YouTube](PENDIENTE_ENLACE) — instalación, encadenamiento hacia adelante, hacia atrás y voz.
+**Video (3:38, con subtítulos):** [ver en Google Drive](https://drive.google.com/file/d/1qHnBLXwC2a2pJfhGugY4UqYqNTnK4_AJ/view) — instalación, encadenamiento hacia adelante, hacia atrás y voz.
 
 ## Insignia de Anthropic Academy
 Curso **«Introduction to Model Context Protocol»** (Claude Academy, Anthropic), completado el 8 de diciembre de 2026.
