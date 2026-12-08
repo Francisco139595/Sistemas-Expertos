@@ -97,7 +97,7 @@ Curso **«Introduction to Model Context Protocol»** (Claude Academy, Anthropic)
 
 - **Insignia (PDF):** [insignia/insignia-mcp-anthropic.pdf](insignia/insignia-mcp-anthropic.pdf)
 - **Verificación:** https://academy.claude.com/verify/8853513f35107f8f4315047977722fe6
-- **Publicación en LinkedIn:** https://www.linkedin.com/feed/update/urn:li:activity:7536182263210758144/
+- **Publicación en LinkedIn:** https://www.linkedin.com/posts/francisco-gomez-mecatronica_recientemente-complet%C3%A9-el-curso-introduction-share-7536184444089552896-Yd7a/
 
 ## Componentes del sistema experto
 - **Dominio de conocimiento**: primera línea de comentario del .txt; se muestra en su recuadro.
