@@ -15,6 +15,7 @@ CONFIG = os.path.join(CARPETA, 'voz_config.json')
 # valores por defecto; se pueden cambiar en voz_config.json
 AJUSTES = {
     'whisper_modelo': 'small',          # tiny, base, small, medium, large-v3
+    'whisper_modelo_corto': 'base',     # para respuestas de menos de 4 s (sí / no / no sé): más rápido
     'whisper_dispositivo': 'auto',      # auto, cpu, cuda
     'voz_edge': 'es-MX-JorgeNeural@villano',
     'velocidad': '-10%',
@@ -50,7 +51,7 @@ if AJUSTES.get('efecto_villano') not in EFECTOS:
 if AJUSTES.get('voz_edge') not in VOCES.values():
     AJUSTES['voz_edge'] = VOCES['Villano · grave y misterioso']
 
-_whisper = None
+_whisper = {}   # modelos de Whisper ya cargados, por nombre
 _f5 = None
 _frases_ultimo = []
 
@@ -137,23 +138,62 @@ def _aplicar_efectos(mp3_bytes, preset, frases=None):
                 os.remove(ruta)
 
 
-def transcribir(audio):
+def _wav_16k(datos):
+    # WAV (bytes) -> muestras float32 mono a 16 kHz, sin PyAV (algunas versiones de PyAV
+    # rompen faster-whisper: «open() got an unexpected keyword argument 'metadata_errors'»)
+    import wave
+    import numpy as np
+    with wave.open(io.BytesIO(datos)) as w:
+        canales, ancho, sr = w.getnchannels(), w.getsampwidth(), w.getframerate()
+        crudo = w.readframes(w.getnframes())
+    if ancho == 2:
+        x = np.frombuffer(crudo, '<i2').astype(np.float32) / 32768
+    elif ancho == 4:
+        x = np.frombuffer(crudo, '<i4').astype(np.float32) / 2147483648
+    elif ancho == 1:
+        x = (np.frombuffer(crudo, np.uint8).astype(np.float32) - 128) / 128
+    else:
+        raise ValueError(f'WAV de {ancho * 8} bits no soportado')
+    x = x.reshape(-1, canales).mean(axis=1)
+    if sr != 16000 and len(x):
+        n = int(round(len(x) * 16000 / sr))
+        x = np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
+    return x
+
+
+def transcribir(audio, contexto=None):
     # regresa (texto, con qué se transcribió, error)
-    global _whisper
+    # contexto: palabras que se esperan oír (ayuda a Whisper con respuestas cortas como «sí» o «no sé»)
     errores = []
     try:
-        from faster_whisper import WhisperModel
-        if _whisper is None:
-            dispositivo = AJUSTES['whisper_dispositivo']
-            _whisper = WhisperModel(AJUSTES['whisper_modelo'], device=dispositivo,
-                                    compute_type='int8' if dispositivo != 'cuda' else 'float16')
+        from faster_whisper import WhisperModel, decode_audio
         ruta = _archivo_temporal(audio, '.wav')
         try:
-            segmentos, _ = _whisper.transcribe(ruta, language='es', vad_filter=True)
+            try:
+                muestras = _wav_16k(audio)       # el micrófono del navegador entrega WAV
+            except Exception:
+                muestras = decode_audio(ruta, sampling_rate=16000)   # otros formatos (usa PyAV)
+            corto = len(muestras) < 16000 * 4
+            # respuestas cortas (sí / no / no sé) con un modelo ligero: en CPU tarda ~1 s en vez de ~5 s
+            modelo = AJUSTES['whisper_modelo_corto'] if corto else AJUSTES['whisper_modelo']
+            if modelo not in _whisper:
+                dispositivo = AJUSTES['whisper_dispositivo']
+                _whisper[modelo] = WhisperModel(modelo, device=dispositivo,
+                                                compute_type='int8' if dispositivo != 'cuda' else 'float16',
+                                                cpu_threads=os.cpu_count() or 4)
+            segmentos, _ = _whisper[modelo].transcribe(
+                muestras, language='es',
+                # en audios cortos el filtro de silencios recorta palabras como «sí»: solo se usa en dictados largos
+                vad_filter=not corto,
+                vad_parameters=dict(min_silence_duration_ms=500, speech_pad_ms=300),
+                beam_size=1 if corto else 5,                # una respuesta corta no necesita búsqueda amplia: más rápido
+                condition_on_previous_text=False,
+                without_timestamps=True,
+                initial_prompt=contexto or 'Sí. No. No sé. Si es de día, entonces voy a trabajar.')
             texto = ' '.join(s.text.strip() for s in segmentos).strip()
         finally:
             os.remove(ruta)
-        return texto, f'Whisper ({AJUSTES["whisper_modelo"]})', None
+        return texto, f'Whisper ({modelo})', None
     except ImportError:
         errores.append('Whisper no está instalado')
     except Exception as e:

@@ -7,6 +7,7 @@ from datetime import datetime
 CARPETA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bases')
 BORRADOR = os.path.join(CARPETA, '_borrador.txt')
 ACTUAL = os.path.join(CARPETA, '_actual.txt')
+FIJAS = {'personajes_dc'}
 
 os.makedirs(CARPETA, exist_ok=True)
 
@@ -32,7 +33,8 @@ def ruta(nombre):
 def listar():
     # nombres de todas las bases guardadas, en orden alfabético
     nombres = [os.path.splitext(f)[0] for f in os.listdir(CARPETA)
-               if f.endswith('.txt') and not f.startswith('_')]
+               if f.endswith('.txt') and not f.startswith('_')
+               and os.path.splitext(f)[0] not in FIJAS]
     return sorted(nombres, key=str.lower)
 
 

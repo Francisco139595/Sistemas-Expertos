@@ -1845,11 +1845,74 @@ def pregunta_texto(atom):
     return '¿' + t[0].upper() + t[1:] + '?'
 
 
+def perfiles(rules, hips):
+    # Base de personajes «Si a y no b y … entonces es X» con mundo cerrado:
+    # X es cierta  <=>  se cumple alguno de sus perfiles (cuerpos de regla).
+    # Regresa, por hipótesis, la lista de perfiles {letra: True/False}; None si la base no es de ese tipo.
+    hip_de = {}
+    for i, h in enumerate(hips):
+        if h['f'][0] != 'atom':
+            return None
+        hip_de[h['f'][1]] = i
+    cuerpos = [[] for _ in hips]
+    premisas = set()
+    for r in rules:
+        if not r.f:
+            continue
+        if r.f[0] != 'imp':
+            return None
+        prem, c = lista_y(r.f[1]), literal(r.f[2])
+        if prem is None or c is None or not c[1] or c[0] not in hip_de:
+            return None
+        cuerpo = {}
+        for a, v in prem:
+            if cuerpo.get(a, v) != v:
+                break                       # regla contradictoria: nunca se cumple
+            cuerpo[a] = v
+        else:
+            cuerpos[hip_de[c[0]]].append(cuerpo)
+        premisas.update(a for a, _ in prem)
+    if premisas & set(hip_de) or not all(cuerpos):
+        return None
+    return cuerpos
+
+
+def _cabe(cuerpo, sabido):
+    return all(sabido.get(a, v) == v for a, v in cuerpo.items())
+
+
+def _estado_perfiles(cuerpos, sabido):
+    estados = []
+    for lista in cuerpos:
+        if any(all(sabido.get(a) == v for a, v in c.items()) for c in lista):
+            estados.append('CONFIRMADA')
+        elif any(_cabe(c, sabido) for c in lista):
+            estados.append('POSIBLE')
+        else:
+            estados.append('DESCARTADA')
+    return estados
+
+
 def estado_juego(atoms, rules, hips, respuestas, cerrado, exclusivas=False):
     # respuestas: lista de (letra, True/False/None)
     n = len(atoms)
     base = [r for r in rules if r.f]
     extra = mundo_cerrado(base, atoms) if cerrado else []
+    # camino rápido para bases de personajes: sin SAT, comparando perfiles (sirve con cientos de personajes)
+    sabido = {}
+    for a, v in respuestas:
+        if v is not None:
+            sabido.setdefault(a, v)
+    cuerpos = perfiles(base, hips) if cerrado and not exclusivas else None
+    if cuerpos is not None and all(sabido[a] == v for a, v in respuestas if v is not None):
+        resp = []
+        for i, (a, v) in enumerate(respuestas):
+            if v is None:
+                continue
+            frase = atoms[a].meaning if v else negar(atoms[a])
+            resp.append(Hecho(('atom', a) if v else ('not', ('atom', a)), f'P{i + 1}', f'contestaste: {frase}'))
+        return {'kb': base + extra + resp, 'n': n, 'estados': _estado_perfiles(cuerpos, sabido), 'extra': extra,
+                'resp': resp, 'perfiles': cuerpos, 'sabido': sabido}
     if exclusivas:
         for i, h in enumerate(hips):
             for otra in hips[i + 1:]:
@@ -1877,6 +1940,25 @@ def pregunta_adelante(atoms, juego, hips, candidatos, ya, max_segundos=6):
     vivas = [h for h, e in zip(hips, juego['estados']) if e in ('POSIBLE', 'CONFIRMADA')]
     if len(vivas) <= 1:
         return None
+    if 'perfiles' in juego:
+        # camino rápido: la pregunta que parte más cerca de la mitad a los personajes que quedan
+        sabido = juego['sabido']
+        vivos = [(h, juego['perfiles'][i]) for i, (h, e) in enumerate(zip(hips, juego['estados']))
+                 if e in ('POSIBLE', 'CONFIRMADA')]
+        mejor = None
+        for a in candidatos:
+            if a in ya:
+                continue
+            si = [h['nombre'] for h, lista in vivos if any(_cabe(c, {**sabido, a: True}) for c in lista)]
+            no = [h['nombre'] for h, lista in vivos if any(_cabe(c, {**sabido, a: False}) for c in lista)]
+            if not si or not no or (len(si) == len(vivos) and len(no) == len(vivos)):
+                continue
+            clave = (max(len(si), len(no)), len(si) + len(no))
+            if mejor is None or clave < mejor['clave']:
+                mejor = {'letra': a, 'si': si, 'no': no, 'puntos': clave[0], 'clave': clave}
+        if mejor:
+            del mejor['clave']
+        return mejor
     # con un modelo de cada hipótesis se ve qué letras las distinguen (para probar esas primero)
     modelos = [_modelo(kb, n, [Hecho(h['f'], 'h')]) for h in vivas]
     orden = []

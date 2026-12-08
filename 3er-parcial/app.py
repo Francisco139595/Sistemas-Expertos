@@ -48,6 +48,14 @@ header[data-testid="stHeader"] {{ background: {BG}; }}
 textarea {{ background: {BG} !important; color: {FG} !important; border: 1px solid {LINE} !important; border-radius: 0 !important; }}
 .stButton button {{ background: {BG}; color: {FG}; border: 1px solid {LINE}; border-radius: 0; }}
 .stButton button:hover {{ border-color: {FG}; color: #ffffff; }}
+.caso-tarjetas {{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }}
+.caso-tarjeta {{ position:relative; padding:8px 12px; border:1px solid {LINE}; color:{FG}; background:#1b1b1b; transition:opacity .35s, filter .35s, background .35s; }}
+.caso-tarjeta.descartada {{ opacity:.38; filter:grayscale(1); text-decoration:line-through; }}
+.caso-tarjeta.resuelta {{ color:#111; background:{OK}; border-color:{OK}; animation:caso-luz .75s ease-out; }}
+.caso-veredicto {{ display:inline-block; transform-origin:center; animation:caso-aparece .55s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes caso-luz {{ 0% {{ box-shadow:0 0 0 0 #55dd5580; }} 100% {{ box-shadow:0 0 22px 8px #55dd5500; }} }}
+@keyframes caso-aparece {{ from {{ opacity:0; transform:scale(.72); }} to {{ opacity:1; transform:scale(1); }} }}
+[class*="st-key-caso_actions_"] button {{ min-height:3rem; font-size:18px; }}
 div[data-baseweb="select"] > div {{ background: {BG}; border-radius: 0; border-color: {LINE}; }}
 [data-testid="stFileUploaderDropzone"] {{ background: {BG}; border: 1px dashed {LINE}; border-radius: 0; }}
 .stTextInput input {{ background: {BG}; color: {FG}; border-radius: 0; }}
@@ -182,8 +190,15 @@ def resumen(texto):
 
 
 with tab_base:
-    with st.container(border=True):
-        titulo_caja('bases de conocimiento')
+    nombres = almacen.listar()
+    if st.session_state.sel not in nombres:
+        st.session_state.sel = BORR
+    st.selectbox('base actual', [BORR] + nombres, key='sel', on_change=al_elegir)
+    almacen.guardar_actual(st.session_state.sel)
+    texto = st.session_state.kb
+
+    with st.sidebar:
+        st.subheader('bases de conocimiento')
         archivos = st.file_uploader('cargar archivos .txt con reglas', type=['txt'], accept_multiple_files=True,
                                     key=f'subida{st.session_state.subida}')
         if archivos:
@@ -192,20 +207,11 @@ with tab_base:
                 ultimo = almacen.guardar(arch.name, almacen.decodificar(arch.getvalue()))
             st.session_state.sel = ultimo
             st.session_state.kb = almacen.leer(ultimo)
-            st.session_state.subida += 1  # limpia el cuadro de carga
+            st.session_state.subida += 1
             st.rerun()
-
-        nombres = almacen.listar()
-        if st.session_state.sel not in nombres:
-            st.session_state.sel = BORR
-        st.selectbox('base actual', [BORR] + nombres, key='sel', on_change=al_elegir)
-        almacen.guardar_actual(st.session_state.sel)
-
         if nombres:
             def celda(t, n):
-                # rellena con espacios para que las columnas queden alineadas
                 return esc(t[:n - 2]) + '&nbsp;' * (n - len(t[:n - 2]))
-
             filas = [celda('nombre', 24) + celda('reglas', 8) + celda('átomos', 8) + 'resultado', '─' * 62]
             for n in nombres:
                 nr, na, res, nm, completo = resumen(almacen.leer(n))
@@ -255,37 +261,6 @@ with tab_base:
 
     ENCABEZADO_D = '# Descubrimientos'
 
-    # entrada de reglas
-    with st.container(border=True):
-        titulo_caja('reglas' + ('' if st.session_state.sel == BORR else f' · {esc(st.session_state.sel)}'))
-        texto = st.text_area('reglas', height=150, key='kb', label_visibility='collapsed',
-                             placeholder='Escribe las reglas y hechos en español...')
-        guardado = almacen.leer_borrador() if st.session_state.sel == BORR else almacen.leer(st.session_state.sel)
-        b1, bg, b2, b3, b4 = st.columns([1, 1, 2, 1.2, 1.2])
-        b1.button('analizar', width='stretch')
-        bg.button('guardar', width='stretch', on_click=al_guardar)
-        b2.text_input('nombre', key='nuevo_nombre', label_visibility='collapsed', placeholder='nombre de la base')
-        b3.button('guardar como', width='stretch', on_click=al_guardar_como)
-        b4.button('borrar base', width='stretch', on_click=al_borrar, disabled=st.session_state.sel == BORR)
-        if st.session_state.get('aviso_guardado'):
-            linea(esc(st.session_state.aviso_guardado), 'linea F')
-        estado = '● cambios sin guardar' if texto != guardado else 'todo guardado'
-        clase_estado = 'linea F' if texto != guardado else 'linea dim'
-        linea(f'los cambios se guardan solo al presionar «guardar» · {estado}', clase_estado)
-        with st.expander('agregar personaje o concepto (para las preguntas tipo Akinator)'):
-            opciones_c = caracteristicas(texto)
-            st.text_input('nombre del personaje o concepto', key='per_nombre', placeholder='se guarda como «es …»')
-            p1, p2 = st.columns(2)
-            p1.multiselect('características que SÍ tiene', opciones_c, key='per_si')
-            p1.text_input('nuevas que sí tiene (separadas por coma)', key='per_si_nuevas')
-            p2.multiselect('características que NO tiene', opciones_c, key='per_no')
-            p2.text_input('nuevas que no tiene (separadas por coma)', key='per_no_nuevas')
-            st.button('guardar en la base', on_click=al_guardar_personaje)
-            if st.session_state.get('per_aviso'):
-                linea(esc(st.session_state.per_aviso), 'linea dim')
-            linea('se guarda como una regla «Si … y … entonces es …» · escribe cada característica igual en todos los '
-                  'personajes y sin «y», «o», «si» o «entonces» adentro', 'linea dim')
-
     atoms, rules, L = analizar(texto)
     valid = [r for r in rules if r.f]
 
@@ -293,33 +268,6 @@ with tab_base:
         st.stop()
 
     CAJA_SCROLL = 'max-height:420px;overflow:auto;padding-bottom:10px;box-sizing:border-box'
-
-    # dominio de conocimiento: de qué trata la base
-    with st.container(border=True):
-        titulo_caja('dominio de conocimiento')
-        tema = dominio(texto)
-        linea(f'<span style="font-size:18px">{esc(tema) if tema else "(la base no tiene título: escribe un comentario # en el primer renglón)"}</span>')
-        linea(f'{len(valid)} reglas y hechos · {len(atoms)} átomos · {len(leer_hipotesis(texto))} hipótesis', 'linea dim')
-
-    # átomos y fórmulas lado a lado
-    col_a, col_f = st.columns([1, 1.6])
-    with col_a:
-        with st.container(border=True):
-            titulo_caja(f'átomos ({len(atoms)})')
-            linea(f'<div style="{CAJA_SCROLL}">' + '<br>'.join(f'{a.letter} = {esc(a.meaning)}' for a in atoms) + '</div>')
-    with col_f:
-        with st.container(border=True):
-            errores = sum(1 for r in rules if r.error)
-            titulo_caja(f'fórmulas ({len(valid)})' + (f' · <span class="F">{errores} sin traducir</span>' if errores else ''))
-            filas = []
-            for r in rules:
-                if r.error:
-                    filas.append(f'<span class="err">!&nbsp;&nbsp;&nbsp;{esc(r.raw)} → {esc(r.error)}</span>')
-                else:
-                    extra = ' <span class="dim">(entonces inferido)</span>' if r.inferred else ''
-                    f = esc(r.str).ljust(12).replace(' ', '&nbsp;')
-                    filas.append(f'{r.label}&nbsp;&nbsp;{f}&nbsp;<span class="dim">{esc(r.raw)}</span>{extra}')
-            linea(f'<div style="{CAJA_SCROLL}">' + '<br>'.join(filas) + '</div>')
 
     if not valid:
         st.stop()
@@ -347,6 +295,39 @@ with tab_base:
         st.session_state.nuevo_desc = ''
 
 
+    def al_agregar_pista():
+        frase = st.session_state.get('sel_pista_descubrimiento', '').strip()
+        if not frase:
+            return
+        frase = frase[0].upper() + frase[1:]
+        kb = st.session_state.kb.rstrip('\n')
+        if ENCABEZADO_D not in kb:
+            kb += '\n\n' + ENCABEZADO_D
+        st.session_state.kb = kb + '\n' + frase + '\n'
+        st.session_state.sel_pista_descubrimiento = ''
+
+
+    def opciones_pistas(texto):
+        atoms, rules, letras = analyze(texto)
+        hip_textos = leer_hipotesis(texto)
+        hip_claves = {norm(frase).casefold() for _, frase in hip_textos}
+        hips = [{'f': formula_de(atoms, frase)[0]} for _, frase in hip_textos]
+        observables = set(preguntables(rules, len(atoms), hips, True, solo_observables=True))
+        agregados = descubrimientos(texto)
+        tomadas = {norm(x).casefold() for x in agregados}
+        candidatos = []
+        for i, atom in enumerate(atoms):
+            if norm(atom.meaning).casefold() in hip_claves:
+                continue
+            for frase in (atom.meaning, negar(atom)):
+                clave = norm(frase).casefold()
+                opuesta = norm(negar(atom) if frase == atom.meaning else atom.meaning).casefold()
+                if clave not in tomadas and opuesta not in tomadas:
+                    candidatos.append((i not in observables, frase))
+        candidatos.sort(key=lambda x: x[0])
+        return [frase for _, frase in candidatos]
+
+
     def al_quitar_descubrimiento():
         lineas = st.session_state.kb.rstrip('\n').split('\n')
         if ENCABEZADO_D not in st.session_state.kb:
@@ -359,6 +340,50 @@ with tab_base:
         if not any(x.strip() for x in lineas[pos + 1:]):
             del lineas[pos:]
         st.session_state.kb = '\n'.join(lineas).rstrip('\n') + '\n'
+
+
+    def datos_caso(texto):
+        solucion = re.search(r'^\s*#\s*Soluci[oó]n:\s*(h\d+)\s*$', texto, re.I | re.M)
+        escena = re.findall(r'^\s*#\s*Escena:\s*(.*?)\s*$', texto, re.I | re.M)
+        informes = {}  # dificultad ('' si no tiene) -> párrafos
+        for dif, parrafo in re.findall(r'^\s*#\s*Informe\s*([^:\n]*?)\s*:\s*(.*?)\s*$', texto, re.I | re.M):
+            informes.setdefault(dif.lower(), []).append(parrafo)
+        return (solucion.group(1).lower(), escena, informes) if solucion and escena else (None, [], {})
+
+
+    def agregar_hecho_caso(frase):
+        frase = frase[0].upper() + frase[1:]
+        kb = st.session_state.kb.rstrip('\n')
+        if ENCABEZADO_D not in kb:
+            kb += '\n\n' + ENCABEZADO_D
+        st.session_state.kb = kb + '\n' + frase + '\n'
+
+
+    def responder_caso(indice, respuesta, afirmativa, negativa):
+        clave = f'caso_respuestas_{st.session_state.sel}'
+        respuestas = list(st.session_state.get(clave, []))
+        respuestas.append({'indice': indice, 'respuesta': respuesta})
+        st.session_state[clave] = respuestas
+        if respuesta != 'No sé':
+            agregar_hecho_caso(afirmativa if respuesta == 'Sí' else negativa)
+
+
+    def deshacer_caso():
+        clave = f'caso_respuestas_{st.session_state.sel}'
+        respuestas = list(st.session_state.get(clave, []))
+        if respuestas:
+            respuestas.pop()
+            st.session_state[clave] = respuestas
+            al_quitar_descubrimiento()
+
+
+    def jugar_de_nuevo():
+        s = st.session_state
+        kb = s.kb
+        if ENCABEZADO_D in kb:
+            s.kb = kb.split(ENCABEZADO_D, 1)[0].rstrip() + '\n\n' + ENCABEZADO_D + '\n'
+        s.pop(f'caso_respuestas_{s.sel}', None)
+        s.pop(f'caso_balloons_{s.sel}', None)
 
 
     @st.cache_data(show_spinner=False)
@@ -582,6 +607,111 @@ with tab_base:
     # 1) descubrimientos: hechos nuevos que se van agregando
     with st.container(border=True):
         titulo_caja('descubrimientos (hechos nuevos)')
+        solucion_caso, escenas_caso, informes_caso = datos_caso(texto)
+        modo_caso = bool(solucion_caso and escenas_caso)
+        if modo_caso:
+            titulo_caja('informe policial')
+            if len(informes_caso) > 1:
+                dificultad = st.radio('dificultad', list(informes_caso), horizontal=True,
+                                      key=f'caso_dif_{st.session_state.sel}')
+            else:
+                dificultad = next(iter(informes_caso), None)
+            for informe in informes_caso.get(dificultad, []):
+                linea(esc(informe))
+            if not informes_caso:
+                linea('sin informe policial en esta base', 'linea dim')
+            respuestas_key = f'caso_respuestas_{st.session_state.sel}'
+            respuestas = st.session_state.get(respuestas_key, [])
+            evaluadas = HIPS
+            por_nombre = {h['nombre'].lower(): h for h in evaluadas}
+            confirmadas = [h for h in evaluadas if h.get('estado') == 'CONFIRMADA']
+            inconsistentes = bool(evaluadas) and all(h.get('estado') == 'BASE INCONSISTENTE' for h in evaluadas)
+            todas_descartadas = bool(evaluadas) and all(h.get('estado') == 'DESCARTADA' for h in evaluadas)
+            mapa_atomos = {norm(atom.meaning).casefold(): atom for atom in atoms}
+            mapa_atomos.update({norm(negar(atom)).casefold(): atom for atom in atoms})
+            preguntas_caso = []
+            for frase_escena in escenas_caso:
+                atom = mapa_atomos.get(norm(frase_escena).casefold())
+                if atom:
+                    es_afirmativa = norm(frase_escena).casefold() == norm(atom.meaning).casefold()
+                    preguntas_caso.append((atom, es_afirmativa))
+            contestadas = {x['indice'] for x in respuestas}
+            pendientes = [i for i in range(len(preguntas_caso)) if i not in contestadas]
+            # el caso no se cierra hasta contestar al menos 10 preguntas (o todas si hay menos),
+            # salvo que las respuestas ya se contradigan
+            minimo_preguntas = min(10, len(preguntas_caso))
+            terminado_motor = inconsistentes or todas_descartadas or (
+                len(confirmadas) == 1 and len(respuestas) >= minimo_preguntas)
+            veredicto_visible = terminado_motor or not pendientes
+            tarjetas = []
+            for h in evaluadas:
+                if 'error' in h:
+                    continue
+                estado = h.get('estado', '')
+                culpable = veredicto_visible and h.get('nombre', '').lower() == solucion_caso
+                clase = 'descartada' if estado == 'DESCARTADA' else (
+                    'resuelta' if culpable and len(confirmadas) == 1 and confirmadas[0].get('nombre', '').lower() == solucion_caso else '')
+                etiqueta = 'DESCARTADA' if estado == 'DESCARTADA' else ('CONFIRMADA' if estado == 'CONFIRMADA' and veredicto_visible else 'POSIBLE')
+                tarjetas.append(f'<div class="caso-tarjeta {clase}"><b>{esc(h["nombre"])}</b><br>{etiqueta}</div>')
+            st.markdown('<div class="caso-tarjetas">' + ''.join(tarjetas) + '</div>', unsafe_allow_html=True)
+            if not terminado_motor and pendientes:
+                i = pendientes[0]
+                atom, _ = preguntas_caso[i]
+                st.progress(min(1.0, (len(respuestas) + 1) / max(1, len(preguntas_caso))),
+                            text=f'pregunta {len(respuestas) + 1} de {len(preguntas_caso)}')
+                if st.toggle('contrarreloj', key=f'caso_reloj_{st.session_state.sel}'):
+                    components.html(f'''<div style="font:16px monospace;color:#ddd">⏱ <span id="t">30</span> s
+                    <div style="height:5px;background:#333"><div id="b" style="height:5px;background:#55dd55;width:100%;transition:width 1s linear"></div></div></div>
+                    <script>(()=>{{let n=30,t=document.getElementById('t'),b=document.getElementById('b');
+                    const id={i};setInterval(()=>{{n=Math.max(0,n-1);t.textContent=n;b.style.width=(n/30*100)+'%'}},1000)}})()</script>''', height=42)
+                linea(f'<span class="dim">el veredicto sale tras contestar al menos {minimo_preguntas} preguntas</span>')
+                linea(f'<span style="font-size:24px">{esc(pregunta_texto(atom))}</span>')
+                with st.container(key=f'caso_actions_{st.session_state.sel}_{i}'):
+                    cols = st.columns(3)
+                    for col, resp in zip(cols, ('Sí', 'No', 'No sé')):
+                        col.button(resp, key=f'caso_resp_{st.session_state.sel}_{i}_{resp}', width='stretch',
+                                   on_click=responder_caso, args=(i, resp, atom.meaning, negar(atom)))
+                st.button('deshacer', key=f'caso_undo_{st.session_state.sel}', on_click=deshacer_caso,
+                          disabled=not respuestas)
+            elif terminado_motor or not pendientes:
+                solucion_h = por_nombre.get(solucion_caso)
+                correcta = confirmadas[0] if len(confirmadas) == 1 else None
+                if inconsistentes or todas_descartadas:
+                    linea('<span class="caso-veredicto F" style="font-size:24px">CASO NO RESUELTO: tus respuestas se contradicen</span>')
+                elif correcta and correcta.get('nombre', '').lower() == solucion_caso:
+                    linea('<span class="caso-veredicto V" style="font-size:24px">¡CASO RESUELTO!</span>')
+                    clave_balloons = f'caso_balloons_{st.session_state.sel}'
+                    if not st.session_state.get(clave_balloons):
+                        st.balloons()
+                        st.session_state[clave_balloons] = True
+                    linea(f'<span class="dim">tus deducciones demuestran que {esc(correcta["frase"])}</span>')
+                elif correcta:
+                    sol = esc(solucion_h['frase']) if solucion_h else esc(solucion_caso)
+                    linea('<span class="caso-veredicto F" style="font-size:24px">CASO NO RESUELTO</span>')
+                    linea(f'<span class="dim">tus respuestas apuntan a {esc(correcta["frase"])}, pero según el informe la respuesta correcta era {sol}</span>')
+                else:
+                    posibles = [h['frase'] for h in evaluadas if h.get('estado') == 'POSIBLE']
+                    linea('<span class="caso-veredicto F" style="font-size:24px">CASO NO RESUELTO</span>')
+                    linea('<span class="dim">con tus respuestas no se puede deducir al responsable; siguen posibles: ' +
+                          esc(y_lista(posibles) if posibles else 'ninguno') + '</span>')
+                por_indice = {r['indice']: r['respuesta'] for r in respuestas}
+                filas_respuestas = []
+                for i, (atom, escena_afirmativa) in enumerate(preguntas_caso):
+                    elegida = por_indice.get(i, '—')
+                    correcta_resp = 'Sí' if escena_afirmativa else 'No'
+                    marca = '✔' if elegida == correcta_resp else ('—' if elegida in ('—', 'No sé') else '✘')
+                    filas_respuestas.append([esc(pregunta_texto(atom)), esc(elegida), f'{correcta_resp} {marca}'])
+                linea(tabla(filas_respuestas, ['pregunta', 'tu respuesta', 'según el informe']))
+                st.button('jugar de nuevo', key=f'caso_reset_{st.session_state.sel}', width='stretch', on_click=jugar_de_nuevo)
+            else:
+                st.button('deshacer', key=f'caso_undo_{st.session_state.sel}', on_click=deshacer_caso,
+                          disabled=not respuestas)
+        else:
+            pistas = opciones_pistas(texto)
+            st.selectbox('escoge una pista', [''] + pistas, key='sel_pista_descubrimiento',
+                         format_func=lambda x: x if x else '(elige una pista)')
+            st.button('agregar pista', width='stretch', on_click=al_agregar_pista,
+                      disabled=not st.session_state.get('sel_pista_descubrimiento'))
         d1, d2, d3 = st.columns([3, 1.2, 1.2])
         d1.text_input('descubrimiento', key='nuevo_desc', label_visibility='collapsed',
                       placeholder='escribe el hecho nuevo con las mismas palabras que en las reglas')
@@ -757,6 +887,64 @@ with tab_base:
                        placeholder='escribe una hipótesis a evaluar, con las mismas palabras que en las reglas')
         h2c.button('agregar hipótesis', width='stretch', on_click=al_agregar_hipotesis)
 
+    with st.expander('reglas (texto de la base)', expanded=False):
+        with st.container(border=True):
+            titulo_caja('reglas' + ('' if st.session_state.sel == BORR else f' · {esc(st.session_state.sel)}'))
+            texto = st.text_area('reglas', height=150, key='kb', label_visibility='collapsed',
+                                 placeholder='Escribe las reglas y hechos en español...')
+            guardado = almacen.leer_borrador() if st.session_state.sel == BORR else almacen.leer(st.session_state.sel)
+            b1, bg, b2, b3, b4 = st.columns([1, 1, 2, 1.2, 1.2])
+            b1.button('analizar', width='stretch')
+            bg.button('guardar', width='stretch', on_click=al_guardar)
+            b2.text_input('nombre', key='nuevo_nombre', label_visibility='collapsed', placeholder='nombre de la base')
+            b3.button('guardar como', width='stretch', on_click=al_guardar_como)
+            b4.button('borrar base', width='stretch', on_click=al_borrar, disabled=st.session_state.sel == BORR)
+            if st.session_state.get('aviso_guardado'):
+                linea(esc(st.session_state.aviso_guardado), 'linea F')
+            estado = '● cambios sin guardar' if texto != guardado else 'todo guardado'
+            clase_estado = 'linea F' if texto != guardado else 'linea dim'
+            linea(f'{estado}', clase_estado)
+            with st.expander('agregar personaje o concepto (para las preguntas tipo Akinator)'):
+                opciones_c = caracteristicas(texto)
+                st.text_input('nombre del personaje o concepto', key='per_nombre', placeholder='se guarda como «es …»')
+                p1, p2 = st.columns(2)
+                p1.multiselect('características que SÍ tiene', opciones_c, key='per_si')
+                p1.text_input('nuevas que sí tiene (separadas por coma)', key='per_si_nuevas')
+                p2.multiselect('características que NO tiene', opciones_c, key='per_no')
+                p2.text_input('nuevas que no tiene (separadas por coma)', key='per_no_nuevas')
+                st.button('guardar en la base', on_click=al_guardar_personaje)
+                if st.session_state.get('per_aviso'):
+                    linea(esc(st.session_state.per_aviso), 'linea dim')
+                linea('se guarda como una regla «Si … y … entonces es …» · escribe cada característica igual en todos los '
+                      'personajes y sin «y», «o», «si» o «entonces» adentro', 'linea dim')
+
+
+    with st.expander('dominio de conocimiento', expanded=False):
+        with st.container(border=True):
+            tema = dominio(texto)
+            linea(f'<span style="font-size:18px">{esc(tema) if tema else "(la base no tiene título: escribe un comentario # en el primer renglón)"}</span>')
+            linea(f'{len(valid)} reglas y hechos · {len(atoms)} átomos · {len(leer_hipotesis(texto))} hipótesis', 'linea dim')
+
+        # átomos y fórmulas lado a lado
+        col_a, col_f = st.columns([1, 1.6])
+        with col_a:
+            with st.container(border=True):
+                titulo_caja(f'átomos ({len(atoms)})')
+                linea(f'<div style="{CAJA_SCROLL}">' + '<br>'.join(f'{a.letter} = {esc(a.meaning)}' for a in atoms) + '</div>')
+        with col_f:
+            with st.container(border=True):
+                errores = sum(1 for r in rules if r.error)
+                titulo_caja(f'fórmulas ({len(valid)})' + (f' · <span class="F">{errores} sin traducir</span>' if errores else ''))
+                filas = []
+                for r in rules:
+                    if r.error:
+                        filas.append(f'<span class="err">!&nbsp;&nbsp;&nbsp;{esc(r.raw)} → {esc(r.error)}</span>')
+                    else:
+                        extra = ' <span class="dim">(entonces inferido)</span>' if r.inferred else ''
+                        f = esc(r.str).ljust(12).replace(' ', '&nbsp;')
+                        filas.append(f'{r.label}&nbsp;&nbsp;{f}&nbsp;<span class="dim">{esc(r.raw)}</span>{extra}')
+                linea(f'<div style="{CAJA_SCROLL}">' + '<br>'.join(filas) + '</div>')
+
     # encadenamiento con preguntas (tipo Akinator)
     #   hacia adelante: el programa pregunta y con las respuestas llega a la hipótesis
     #   hacia atrás: se escoge la hipótesis y el programa pregunta solo lo que necesita para demostrarla
@@ -804,6 +992,9 @@ with tab_base:
         if q is None:
             kb = [x for x in r if x.f] + J['extra'] + J['resp']
             quienes = range(len(hips)) if modo == 'adelante' else [meta_i]
+            if modo == 'adelante' and len(hips) > 12:
+                # base grande (personajes): explicar las descartadas una por una tardaría demasiado
+                quienes = [i for i in quienes if J['estados'][i] != 'DESCARTADA']
             for i in quienes:
                 e, h = J['estados'][i], hips[i]
                 if e == 'DESCARTADA':
@@ -851,7 +1042,9 @@ with tab_base:
         audio = st.session_state.get(clave)
         if audio is None:
             return
-        oido, _, error = voz.transcribir(audio.getvalue())
+        q = st.session_state.get('jg_opciones', ())
+        oido, _, error = voz.transcribir(audio.getvalue(),
+                                         contexto='Sí. No. No sé. Claro. ' + ' '.join(f'{o}.' for o in q))
         if not oido:
             st.session_state.jg_aviso = f'no se pudo transcribir: {error}'
             return
@@ -885,15 +1078,17 @@ with tab_base:
 with tab_juego:
     with st.container(border=True):
         titulo_caja('encadenamiento con preguntas (tipo Akinator)')
-        hips_j, origen_j, cerrado_def = juego_base(texto)
+        titulo_caja('base: personajes_dc (fija)')
+        texto_juego = almacen.leer('personajes_dc')
+        hips_j, origen_j, cerrado_def = juego_base(texto_juego)
         if not hips_j:
-            linea('no hay a qué llegar: escribe reglas «Si … entonces es …» (o agrega un personaje en el recuadro de reglas), '
-                  'o hipótesis con renglones  # h1: …', 'linea dim')
+            linea('no hay hipótesis disponibles en personajes_dc; revisa ese archivo de personajes.',
+                  'linea dim')
         else:
             g1, g2 = st.columns([2.4, 1])
             modo_j = g1.radio('modo', [ADELANTE_J, ATRAS_J], horizontal=True, key='jg_modo', label_visibility='collapsed',
                               on_change=_jg_hablar)
-            cerrado = g2.checkbox('mundo cerrado', value=cerrado_def, key=f'jg_cerrado|{st.session_state.sel}|{origen_j}',
+            cerrado = g2.checkbox('mundo cerrado', value=True, key=f'jg_cerrado|personajes_dc|{origen_j}',
                                   help='lo que concluyen las reglas solo es cierto si se cumple alguna de esas reglas; '
                                        'sirve para bases de personajes «Si … entonces es …»')
             meta_i = 0
@@ -902,13 +1097,13 @@ with tab_juego:
                                       format_func=lambda i: f'{hips_j[i]["nombre"]} · {hips_j[i]["frase"]}')
                 meta_i = min(meta_i or 0, len(hips_j) - 1)
             modo = 'adelante' if modo_j == ADELANTE_J else 'atras'
-            clave = (st.session_state.sel, modo, meta_i, cerrado, origen_j)
+            clave = ('personajes_dc', modo, meta_i, cerrado, origen_j)
             if st.session_state.get('jg_clave') != clave:
                 st.session_state.jg_clave = clave
                 if not st.session_state.pop('jg_mantener', False):
                     st.session_state.jg_resp = []
             resp = st.session_state.jg_resp
-            P = juego_paso(texto, modo, meta_i, cerrado, tuple(resp))
+            P = juego_paso(texto_juego, modo, meta_i, cerrado, tuple(resp))
             est = P['estados']
             vivas = [i for i, e in enumerate(est) if e in ('POSIBLE', 'CONFIRMADA')]
             q = P['pregunta']
@@ -955,7 +1150,7 @@ with tab_juego:
                           + (f'<br><span class="dim">siguen posibles: {esc(y_lista(otras))}</span>' if otras else ''))
                     if resp:
                         m_ultima, v_ultima = resp[-1]
-                        a_ultima = next((a for a in analyze(texto)[0] if a.meaning == m_ultima), None)
+                        a_ultima = next((a for a in analyze(texto_juego)[0] if a.meaning == m_ultima), None)
                         if a_ultima:
                             contestacion = m_ultima if v_ultima is True else negar(a_ultima) if v_ultima is False else 'no sé'
                             linea(f'Por qué: respondiste «{esc(contestacion)}», incompatible con la meta.', 'linea dim')
@@ -966,6 +1161,19 @@ with tab_juego:
                     linea('<span style="font-size:20px">NO SE PUEDE DEMOSTRAR NI DESCARTAR CON PREGUNTAS</span>')
                     decir_j = 'Con lo que puedo preguntar no se puede demostrar ni descartar.'
 
+            if activo:
+                # tarjetas de hipótesis (las mismas del modo caso); en bases grandes solo las que quedan
+                mostrar = range(len(hips_j)) if len(hips_j) <= 24 else (vivas if len(vivas) <= 24 else [])
+                tarjetas = []
+                for i in mostrar:
+                    clase = {'DESCARTADA': 'descartada', 'CONFIRMADA': 'resuelta'}.get(est[i], '')
+                    nombre = re.sub(r'^.*?\bes\s+', '', hips_j[i]['frase']) or hips_j[i]['frase']
+                    tarjetas.append(f'<div class="caso-tarjeta {clase}"><b>{esc(nombre)}</b><br>{est[i]}</div>')
+                if len(hips_j) > 24:
+                    st.progress(1 - len(vivas) / len(hips_j), text=f'quedan {len(vivas)} de {len(hips_j)}')
+                if tarjetas:
+                    st.markdown('<div class="caso-tarjetas">' + ''.join(tarjetas) + '</div>', unsafe_allow_html=True)
+
             if activo and q:
                 if modo == 'atras' and resp and est[meta_i] == 'POSIBLE':
                     linea('Correcto, sigue a la siguiente pregunta', 'linea V')
@@ -975,7 +1183,9 @@ with tab_juego:
                 if modo == 'atras':
                     linea('<br>'.join(esc(p) for p in q['porque']), 'linea dim')
                 st.session_state.jg_opciones = q['opciones']
-                k1, k2, k3, k4, k5, k6 = st.columns(6)
+                with st.container(key='caso_actions_jg'):
+                    k1, k2, k3 = st.columns(3)
+                k4, k5, k6 = st.columns(3)
                 k1.button(q['opciones'][0], width='stretch', on_click=_jg_responder, args=(True,))
                 k2.button(q['opciones'][1], width='stretch', on_click=_jg_responder, args=(False,))
                 k3.button('no sé', width='stretch', on_click=_jg_responder, args=(None,))
@@ -1020,45 +1230,47 @@ with tab_juego:
 
 with tab_base:
     # 3) consulta libre: cualquier frase, simple o compuesta
-    with st.container(border=True):
-        titulo_caja('consulta libre')
-        pregunta = st.text_input('consulta', key='consulta_libre', label_visibility='collapsed',
-                                 placeholder='escribe cualquier frase (puede llevar y, o, no, si… entonces) y presiona Enter')
-        if pregunta.strip():
-            c = consulta(texto, pregunta.strip())
-            if 'error' in c:
-                linea(f'no se pudo traducir: {esc(c["error"])}', 'linea F')
+    with st.expander('consulta libre', expanded=False):
+        with st.container(border=True):
+            titulo_caja('consulta libre')
+            pregunta = st.text_input('consulta', key='consulta_libre', label_visibility='collapsed',
+                                     placeholder='escribe cualquier frase (puede llevar y, o, no, si… entonces) y presiona Enter')
+            if pregunta.strip():
+                c = consulta(texto, pregunta.strip())
+                if 'error' in c:
+                    linea(f'no se pudo traducir: {esc(c["error"])}', 'linea F')
+                else:
+                    significado = {'CONFIRMADA': 'es verdadera en todos los casos: se deduce de la base',
+                                   'POSIBLE': 'puede ser verdadera o falsa: la base no lo decide',
+                                   'DESCARTADA': 'es falsa en todos los casos: contradice la base',
+                                   'BASE INCONSISTENTE': 'la base no tiene modelos'}
+                    linea(tabla([[esc(c['formula']), chip(c['estado']), significado[c['estado']]]],
+                                ['fórmula', 'estado', 'significa']))
+                    for n_, sug in c.get('sugerencias', {}).items():
+                        linea(f'⚠ «{esc(n_)}» no aparece en ninguna regla' +
+                              (f' · ¿quisiste decir «{esc(sug[0])}»?' if sug else ''), 'linea F')
             else:
-                significado = {'CONFIRMADA': 'es verdadera en todos los casos: se deduce de la base',
-                               'POSIBLE': 'puede ser verdadera o falsa: la base no lo decide',
-                               'DESCARTADA': 'es falsa en todos los casos: contradice la base',
-                               'BASE INCONSISTENTE': 'la base no tiene modelos'}
-                linea(tabla([[esc(c['formula']), chip(c['estado']), significado[c['estado']]]],
-                            ['fórmula', 'estado', 'significa']))
-                for n_, sug in c.get('sugerencias', {}).items():
-                    linea(f'⚠ «{esc(n_)}» no aparece en ninguna regla' +
-                          (f' · ¿quisiste decir «{esc(sug[0])}»?' if sug else ''), 'linea F')
-        else:
-            linea('dice si la frase es verdadera siempre, a veces o nunca', 'linea dim')
+                linea('dice si la frase es verdadera siempre, a veces o nunca', 'linea dim')
 
     # 4) lo que vale lo mismo en todos los modelos
-    with st.container(border=True):
-        titulo_caja('lo que se sabe con certeza')
-        seguras = certezas(texto)
-        if seguras is None:
-            linea('la base es contradictoria: no hay nada que se cumpla con certeza', 'linea F')
-        elif seguras == 'grande':
-            linea('la base es muy grande para revisarlo frase por frase · usa la consulta libre', 'linea dim')
-        else:
-            verdaderas = [atoms[i].meaning for i, v in seguras if v == 'V']
-            falsas = [negar(atoms[i]) for i, v in seguras if v == 'F']
-            cv, cf = st.columns(2)
-            with cv:
-                linea('<span class="V">✓ siempre verdadero</span><br>' +
-                      ('<br>'.join(esc(x) for x in verdaderas) or '<span class="dim">-</span>'))
-            with cf:
-                linea('<span class="F">✕ siempre falso, o sea:</span><br>' +
-                      ('<br>'.join(esc(x) for x in falsas) or '<span class="dim">-</span>'))
+    with st.expander('lo que se sabe con certeza', expanded=False):
+        with st.container(border=True):
+            titulo_caja('lo que se sabe con certeza')
+            seguras = certezas(texto)
+            if seguras is None:
+                linea('la base es contradictoria: no hay nada que se cumpla con certeza', 'linea F')
+            elif seguras == 'grande':
+                linea('la base es muy grande para revisarlo frase por frase · usa la consulta libre', 'linea dim')
+            else:
+                verdaderas = [atoms[i].meaning for i, v in seguras if v == 'V']
+                falsas = [negar(atoms[i]) for i, v in seguras if v == 'F']
+                cv, cf = st.columns(2)
+                with cv:
+                    linea('<span class="V">✓ siempre verdadero</span><br>' +
+                          ('<br>'.join(esc(x) for x in verdaderas) or '<span class="dim">-</span>'))
+                with cf:
+                    linea('<span class="F">✕ siempre falso, o sea:</span><br>' +
+                          ('<br>'.join(esc(x) for x in falsas) or '<span class="dim">-</span>'))
 
 
     def mostrar_modelo(i, v, igual=''):
@@ -1257,282 +1469,284 @@ with tab_base:
     T = None
 
     # árbol semántico paso a paso
-    with st.container(border=True):
-        titulo_caja('árbol semántico')
-        RAPIDO, COMPLETO = 'rápido (con poda)', 'completo (método clásico)'
-        modo = st.radio('tipo de árbol', [RAPIDO, COMPLETO], index=1 if total is not None else 0, horizontal=True,
-                        key='modo_arbol')
-        if modo == RAPIDO:
-            # base grande: el árbol completo sería enorme, así que se dibuja el árbol que recorre el método rápido
-            res = resolver(texto)
-            arbol = res['arbol']
-            linea(f'la base tiene {len(valid)} reglas: se dibuja el árbol con poda. en cada nodo se aplican primero todas las '
-                  f'letras obligadas (como las reglas que no bifurcan) y solo se bifurca cuando una regla todavía no se cumple: '
-                  f'una rama con la letra verdadera y otra con la letra falsa. cada rama se cierra en cuanto aparece una contradicción.',
-                  'linea dim')
-            clave = 'rap:' + str(hash(texto))
-            ultimo = len(arbol) - 1
-            if st.session_state.get('last_text') != clave:
-                st.session_state.last_text = clave
-                st.session_state.step = ultimo
-            step = min(st.session_state.get('step', ultimo), ultimo)
-            c1, c2, c3, c4, c5 = st.columns([1, 1, 1.4, 1, 1])
-            if c1.button('|<', width='stretch', disabled=step <= 0):
-                step = 0
-            if c2.button('<', width='stretch', disabled=step <= 0):
-                step = max(0, step - 1)
-            if c4.button('>', width='stretch', disabled=step >= ultimo):
-                step = min(ultimo, step + 1)
-            if c5.button('>|', width='stretch', disabled=step >= ultimo):
-                step = ultimo
-            st.session_state.step = step
-            c3.markdown(f'<div class="linea" style="text-align:center;padding-top:6px">paso {step}/{ultimo}</div>',
-                        unsafe_allow_html=True)
-            if step == 0:
-                msg = f'paso 0: se suponen verdaderas las {len(valid)} reglas y se aplican {len(arbol[0]["lits"])} letras obligadas'
-            else:
-                d = arbol[step]
-                x = letra_de(d['decision'])
-                msg = f'paso {step}: {d["regla"]} todavía no se cumple, se toma la rama {x} y se aplican {len(d["lits"]) - 1} letras obligadas'
-                if d['cerrada'] is not None:
-                    msg += f' · se cierra: {L[d["cerrada"]]} y ¬{L[d["cerrada"]]}'
-                if d['modelo'] is not None:
-                    msg += f' · rama abierta → M{d["modelo"] + 1}'
-            msg = agrupar_cierres_texto(msg)
-            linea(esc(msg), 'linea dim')
-            linea(f'cláusulas: {res["clausulas"]} · nodos: {len(arbol)} · ramas cerradas: {res["cerradas"]} · '
-                  f'tiempo: {res["segundos"]} s' + (' · se dibujan los primeros nodos' if res['arbol_cortado'] else '') +
-                  ('' if res['completo'] else f' · se detuvo al encontrar {len(res["modelos"])} modelos'))
-            hl = set()
-            hojas_modelo = {d['modelo']: i for i, d in enumerate(arbol) if d['modelo'] is not None}
-            if len(hojas_modelo) > 1:
-                sel = st.selectbox('resaltar', ['resaltar rama: (ninguna)'] + [f'M{k + 1}' for k in sorted(hojas_modelo)],
-                                   label_visibility='collapsed')
-                if sel.startswith('M'):
-                    i = hojas_modelo[int(sel[1:]) - 1]
-                    while i is not None:
-                        hl.add(i)
-                        i = arbol[i]['padre']
-            svg, W = dibujar_arbol_rapido(arbol, step, hl)
-            mostrar_svg(svg, W)
-            linea(f'recuadro <span class="V">verde</span> = rama abierta (modelo) · <span class="F">rojo</span> = rama cerrada · '
-                  f'«obligadas» = letras que se deducen sin bifurcar · si el árbol no cabe, usa + zoom y desplázate', 'linea dim')
-        elif total is None:
-            # árbol completo de una base grande: método clásico construido rama por rama, escrito como carpetas
-            linea('árbol completo con el método clásico: se desarrolla cada fórmula en todas las ramas, sin poda. '
-                  'con muchas reglas crece muchísimo, así que se construye hasta el número de nodos elegido.', 'linea dim')
-            cap = st.select_slider('nodos a construir', options=[2000, 5000, 10000, 20000, 50000], value=20000)
-            with st.spinner('construyendo el árbol completo...'):
-                A, lineas_arbol = construir_completo(texto, cap)
-            if A['completo']:
-                estado = '<span class="V">árbol completo terminado</span>'
-            else:
-                estado = (f'<span class="F">se construyeron {len(A["nodos"])} nodos y quedaron {A["pendientes"]} ramas sin terminar</span>'
-                          f' · el árbol completo de esta base es más grande que lo que cabe en la memoria de una computadora;'
-                          f' el resultado de abajo se calcula con el método rápido')
-            linea(f'{estado}<br>nodos: {len(A["nodos"])} · ramas abiertas: {A["abiertas"]} · ramas cerradas: {A["cerradas"]} · '
-                  f'tiempo: {A["segundos"]} s')
-            cuerpo = []
-            for t, fin in lineas_arbol:
-                if fin.startswith('✕'):
-                    cuerpo.append(esc(t[:-len(fin)]) + f'<span class="F">{esc(fin)}</span>')
-                elif fin.startswith('○'):
-                    cuerpo.append(esc(t[:-len(fin)]) + f'<span class="V">{esc(fin)}</span>')
+    with st.expander('árbol semántico', expanded=False):
+        with st.container(border=True):
+            titulo_caja('árbol semántico')
+            RAPIDO, COMPLETO = 'rápido (con poda)', 'completo (método clásico)'
+            modo = st.radio('tipo de árbol', [RAPIDO, COMPLETO], index=1 if total is not None else 0, horizontal=True,
+                            key='modo_arbol')
+            if modo == RAPIDO:
+                # base grande: el árbol completo sería enorme, así que se dibuja el árbol que recorre el método rápido
+                res = resolver(texto)
+                arbol = res['arbol']
+                linea(f'la base tiene {len(valid)} reglas: se dibuja el árbol con poda. en cada nodo se aplican primero todas las '
+                      f'letras obligadas (como las reglas que no bifurcan) y solo se bifurca cuando una regla todavía no se cumple: '
+                      f'una rama con la letra verdadera y otra con la letra falsa. cada rama se cierra en cuanto aparece una contradicción.',
+                      'linea dim')
+                clave = 'rap:' + str(hash(texto))
+                ultimo = len(arbol) - 1
+                if st.session_state.get('last_text') != clave:
+                    st.session_state.last_text = clave
+                    st.session_state.step = ultimo
+                step = min(st.session_state.get('step', ultimo), ultimo)
+                c1, c2, c3, c4, c5 = st.columns([1, 1, 1.4, 1, 1])
+                if c1.button('|<', width='stretch', disabled=step <= 0):
+                    step = 0
+                if c2.button('<', width='stretch', disabled=step <= 0):
+                    step = max(0, step - 1)
+                if c4.button('>', width='stretch', disabled=step >= ultimo):
+                    step = min(ultimo, step + 1)
+                if c5.button('>|', width='stretch', disabled=step >= ultimo):
+                    step = ultimo
+                st.session_state.step = step
+                c3.markdown(f'<div class="linea" style="text-align:center;padding-top:6px">paso {step}/{ultimo}</div>',
+                            unsafe_allow_html=True)
+                if step == 0:
+                    msg = f'paso 0: se suponen verdaderas las {len(valid)} reglas y se aplican {len(arbol[0]["lits"])} letras obligadas'
                 else:
-                    cuerpo.append(esc(t))
-            st.markdown(f'<div style="max-height:700px;overflow:auto;white-space:pre;font-size:13px;line-height:1.5;'
-                        f'border:1px solid #222;padding:8px">' + '\n'.join(cuerpo) + '</div>', unsafe_allow_html=True)
-            st.download_button('descargar el árbol completo (.txt)', '\n'.join(t for t, _ in lineas_arbol),
-                               file_name='arbol_completo.txt')
-            linea('├─ └─ = bifurcación (β) · renglón sin rama = regla que no bifurca (α) · '
-                  '<span class="F">✕</span> rama cerrada · <span class="V">○</span> rama abierta', 'linea dim')
-        else:
-            if st.session_state.get('last_text') != texto:
-                st.session_state.last_text = texto
-                st.session_state.step = total
-            step = min(st.session_state.get('step', total), total)
-
-            c1, c2, c3, c4, c5 = st.columns([1, 1, 1.4, 1, 1])
-            if c1.button('|<', width='stretch', disabled=step <= 0):
-                step = 0
-            if c2.button('<', width='stretch', disabled=step <= 0):
-                step = max(0, step - 1)
-            if c4.button('>', width='stretch', disabled=step >= total):
-                step = min(total, step + 1)
-            if c5.button('>|', width='stretch', disabled=step >= total):
-                step = total
-            st.session_state.step = step
-            c3.markdown(f'<div class="linea" style="text-align:center;padding-top:6px">paso {step}/{total}</div>',
-                        unsafe_allow_html=True)
-
-            T = run_tableau(valid, L, step)
-            open_idx = {leaf.id: i + 1 for i, leaf in enumerate(T['open'])} if T['done'] else {}
-            models = [model_of(leaf, len(atoms)) for leaf in T['open']] if T['done'] else []
-
-            # explicación del paso actual
-            if step == 0:
-                msg = 'paso 0: se suponen verdaderas todas las reglas (' + ', '.join(r.label for r in valid) + ')'
-            else:
-                lg = T['log'][step - 1]
-                if lg['kind'] == 'α':
-                    como = 'no bifurca: ' + lg['branches'][0]
-                else:
-                    como = 'bifurca en ' + lg['branches'][0] + ' | ' + lg['branches'][1]
-                msg = f'paso {step}: se aplica {lg["src"] + " = " if lg["src"] else ""}{lg["str"]} ({lg["rule"]}), {como}'
-                if lg['closed']:
-                    msg += ' · se cierra: ' + '; '.join(' y '.join(c) for c in lg['closed'])
+                    d = arbol[step]
+                    x = letra_de(d['decision'])
+                    msg = f'paso {step}: {d["regla"]} todavía no se cumple, se toma la rama {x} y se aplican {len(d["lits"]) - 1} letras obligadas'
+                    if d['cerrada'] is not None:
+                        msg += f' · se cierra: {L[d["cerrada"]]} y ¬{L[d["cerrada"]]}'
+                    if d['modelo'] is not None:
+                        msg += f' · rama abierta → M{d["modelo"] + 1}'
                 msg = agrupar_cierres_texto(msg)
-            if T['done']:
-                msg += ' · fin'
-            linea(esc(msg), 'linea dim')
+                linea(esc(msg), 'linea dim')
+                linea(f'cláusulas: {res["clausulas"]} · nodos: {len(arbol)} · ramas cerradas: {res["cerradas"]} · '
+                      f'tiempo: {res["segundos"]} s' + (' · se dibujan los primeros nodos' if res['arbol_cortado'] else '') +
+                      ('' if res['completo'] else f' · se detuvo al encontrar {len(res["modelos"])} modelos'))
+                hl = set()
+                hojas_modelo = {d['modelo']: i for i, d in enumerate(arbol) if d['modelo'] is not None}
+                if len(hojas_modelo) > 1:
+                    sel = st.selectbox('resaltar', ['resaltar rama: (ninguna)'] + [f'M{k + 1}' for k in sorted(hojas_modelo)],
+                                       label_visibility='collapsed')
+                    if sel.startswith('M'):
+                        i = hojas_modelo[int(sel[1:]) - 1]
+                        while i is not None:
+                            hl.add(i)
+                            i = arbol[i]['padre']
+                svg, W = dibujar_arbol_rapido(arbol, step, hl)
+                mostrar_svg(svg, W)
+                linea(f'recuadro <span class="V">verde</span> = rama abierta (modelo) · <span class="F">rojo</span> = rama cerrada · '
+                      f'«obligadas» = letras que se deducen sin bifurcar · si el árbol no cabe, usa + zoom y desplázate', 'linea dim')
+            elif total is None:
+                # árbol completo de una base grande: método clásico construido rama por rama, escrito como carpetas
+                linea('árbol completo con el método clásico: se desarrolla cada fórmula en todas las ramas, sin poda. '
+                      'con muchas reglas crece muchísimo, así que se construye hasta el número de nodos elegido.', 'linea dim')
+                cap = st.select_slider('nodos a construir', options=[2000, 5000, 10000, 20000, 50000], value=20000)
+                with st.spinner('construyendo el árbol completo...'):
+                    A, lineas_arbol = construir_completo(texto, cap)
+                if A['completo']:
+                    estado = '<span class="V">árbol completo terminado</span>'
+                else:
+                    estado = (f'<span class="F">se construyeron {len(A["nodos"])} nodos y quedaron {A["pendientes"]} ramas sin terminar</span>'
+                              f' · el árbol completo de esta base es más grande que lo que cabe en la memoria de una computadora;'
+                              f' el resultado de abajo se calcula con el método rápido')
+                linea(f'{estado}<br>nodos: {len(A["nodos"])} · ramas abiertas: {A["abiertas"]} · ramas cerradas: {A["cerradas"]} · '
+                      f'tiempo: {A["segundos"]} s')
+                cuerpo = []
+                for t, fin in lineas_arbol:
+                    if fin.startswith('✕'):
+                        cuerpo.append(esc(t[:-len(fin)]) + f'<span class="F">{esc(fin)}</span>')
+                    elif fin.startswith('○'):
+                        cuerpo.append(esc(t[:-len(fin)]) + f'<span class="V">{esc(fin)}</span>')
+                    else:
+                        cuerpo.append(esc(t))
+                st.markdown(f'<div style="max-height:700px;overflow:auto;white-space:pre;font-size:13px;line-height:1.5;'
+                            f'border:1px solid #222;padding:8px">' + '\n'.join(cuerpo) + '</div>', unsafe_allow_html=True)
+                st.download_button('descargar el árbol completo (.txt)', '\n'.join(t for t, _ in lineas_arbol),
+                                   file_name='arbol_completo.txt')
+                linea('├─ └─ = bifurcación (β) · renglón sin rama = regla que no bifurca (α) · '
+                      '<span class="F">✕</span> rama cerrada · <span class="V">○</span> rama abierta', 'linea dim')
+            else:
+                if st.session_state.get('last_text') != texto:
+                    st.session_state.last_text = texto
+                    st.session_state.step = total
+                step = min(st.session_state.get('step', total), total)
 
-            # resaltar la rama de un modelo
-            hl = set()
-            if len(models) > 1:
-                sel = st.selectbox('resaltar', ['resaltar rama: (ninguna)'] + [f'M{i + 1}' for i in range(len(models))],
-                                   label_visibility='collapsed')
-                if sel.startswith('M'):
-                    hl = set(models[int(sel[1:]) - 1][1])
+                c1, c2, c3, c4, c5 = st.columns([1, 1, 1.4, 1, 1])
+                if c1.button('|<', width='stretch', disabled=step <= 0):
+                    step = 0
+                if c2.button('<', width='stretch', disabled=step <= 0):
+                    step = max(0, step - 1)
+                if c4.button('>', width='stretch', disabled=step >= total):
+                    step = min(total, step + 1)
+                if c5.button('>|', width='stretch', disabled=step >= total):
+                    step = total
+                st.session_state.step = step
+                c3.markdown(f'<div class="linea" style="text-align:center;padding-top:6px">paso {step}/{total}</div>',
+                            unsafe_allow_html=True)
 
-            # medidas del dibujo
-            def ancho(s, size):
-                return len(s) * size * 0.6
+                T = run_tableau(valid, L, step)
+                open_idx = {leaf.id: i + 1 for i, leaf in enumerate(T['open'])} if T['done'] else {}
+                models = [model_of(leaf, len(atoms)) for leaf in T['open']] if T['done'] else []
 
-            PX, PY, LH, GX, GY, MARCA = 10, 8, 20, 30, 56, 34
-
-            def etiqueta_rama(n):
-                # texto que va en la rama que sale de este nodo
-                v = n.children[0].via
-                src = v['src'] if len(v['src']) <= 12 else ''
-                return f'paso {v["step"]} · {src} ({v["rule"]})'.replace(' ·  (', ' · (')
-
-            def etiqueta_hoja(n):
-                if n.closed:
-                    return '✕ cerrada: ' + ' y '.join(n.close_lits)
+                # explicación del paso actual
+                if step == 0:
+                    msg = 'paso 0: se suponen verdaderas todas las reglas (' + ', '.join(r.label for r in valid) + ')'
+                else:
+                    lg = T['log'][step - 1]
+                    if lg['kind'] == 'α':
+                        como = 'no bifurca: ' + lg['branches'][0]
+                    else:
+                        como = 'bifurca en ' + lg['branches'][0] + ' | ' + lg['branches'][1]
+                    msg = f'paso {step}: se aplica {lg["src"] + " = " if lg["src"] else ""}{lg["str"]} ({lg["rule"]}), {como}'
+                    if lg['closed']:
+                        msg += ' · se cierra: ' + '; '.join(' y '.join(c) for c in lg['closed'])
+                    msg = agrupar_cierres_texto(msg)
                 if T['done']:
-                    return '○ abierta → M%d' % open_idx[n.id]
-                return '...'
+                    msg += ' · fin'
+                linea(esc(msg), 'linea dim')
 
-            def medir(n):
-                w = 30
-                for e in n.entries:
-                    t = (e.label + ' ' if e.label else '') + e.str
-                    x = ancho(t, 14)
-                    if e.applied:
-                        x += 6 + ancho('✓' + str(e.applied), 12)
-                    w = max(w, x)
-                n.w = w + 2 * PX
-                n.h = len(n.entries) * LH + 2 * PY - 4
-                extra = ancho(etiqueta_hoja(n), 12) + 10 if not n.children else 0
-                for c in n.children:
-                    medir(c)
-                hijos = sum(c.sw for c in n.children) + GX * max(0, len(n.children) - 1)
-                if n.children:
-                    extra = n.w + 2 * (ancho(etiqueta_rama(n), 11) + 10)
-                n.sw = max(n.w, extra, hijos)
+                # resaltar la rama de un modelo
+                hl = set()
+                if len(models) > 1:
+                    sel = st.selectbox('resaltar', ['resaltar rama: (ninguna)'] + [f'M{i + 1}' for i in range(len(models))],
+                                       label_visibility='collapsed')
+                    if sel.startswith('M'):
+                        hl = set(models[int(sel[1:]) - 1][1])
 
-            fondo = [0]
+                # medidas del dibujo
+                def ancho(s, size):
+                    return len(s) * size * 0.6
 
-            def ubicar(n, cx, y):
-                n.cx, n.x, n.y = cx, cx - n.w / 2, y
-                bajo = 16 if n.parent is None else 0
-                fondo[0] = max(fondo[0], y + n.h + (0 if n.children else MARCA))
-                hijos = sum(c.sw for c in n.children) + GX * max(0, len(n.children) - 1)
-                x = cx - hijos / 2
-                for c in n.children:
-                    ubicar(c, x + c.sw / 2, y + n.h + GY + bajo)
-                    x += c.sw + GX
+                PX, PY, LH, GX, GY, MARCA = 10, 8, 20, 30, 56, 34
 
-            raiz = T['root']
-            medir(raiz)
-            ubicar(raiz, raiz.sw / 2 + 10, 10)
-            W, H = raiz.sw + 20, fondo[0] + 10
+                def etiqueta_rama(n):
+                    # texto que va en la rama que sale de este nodo
+                    v = n.children[0].via
+                    src = v['src'] if len(v['src']) <= 12 else ''
+                    return f'paso {v["step"]} · {src} ({v["rule"]})'.replace(' ·  (', ' · (')
 
-            partes = []
-            for n in T['nodes']:
-                enc = n.id in hl
-                # ramas hacia los hijos
-                if n.children:
-                    y0 = n.y + n.h + (18 if n.parent is None else 0)
+                def etiqueta_hoja(n):
+                    if n.closed:
+                        return '✕ cerrada: ' + ' y '.join(n.close_lits)
+                    if T['done']:
+                        return '○ abierta → M%d' % open_idx[n.id]
+                    return '...'
+
+                def medir(n):
+                    w = 30
+                    for e in n.entries:
+                        t = (e.label + ' ' if e.label else '') + e.str
+                        x = ancho(t, 14)
+                        if e.applied:
+                            x += 6 + ancho('✓' + str(e.applied), 12)
+                        w = max(w, x)
+                    n.w = w + 2 * PX
+                    n.h = len(n.entries) * LH + 2 * PY - 4
+                    extra = ancho(etiqueta_hoja(n), 12) + 10 if not n.children else 0
                     for c in n.children:
-                        color = FG if c.id in hl else LINE
-                        partes.append(f'<line x1="{n.cx}" y1="{y0}" x2="{c.cx}" y2="{c.y}" stroke="{color}" stroke-width="1.2"/>')
-                    partes.append(f'<text x="{n.x + n.w + 8}" y="{n.y + n.h - 6}" fill="{DIM}" font-size="11">{esc(etiqueta_rama(n))}</text>')
-                if n.parent is None:
-                    partes.append(f'<text x="{n.cx}" y="{n.y + n.h + 13}" fill="{DIM}" font-size="11" text-anchor="middle">'
-                                  f'raíz: todas las reglas verdaderas</text>')
-                # caja del nodo
-                hoja = not n.children
-                borde = BAD if n.closed else (OK if hoja and T['done'] else (FG if n.parent is None else LINE))
-                grosor = 2.4 if enc else 1.4
-                partes.append(f'<rect x="{n.x}" y="{n.y}" width="{n.w}" height="{n.h}" fill="{BG}" stroke="{borde}" stroke-width="{grosor}"/>')
-                for i, e in enumerate(n.entries):
-                    ty = n.y + PY + 14 + i * LH
-                    t = (e.label + ' ' if e.label else '') + e.str
-                    partes.append(f'<text x="{n.x + PX}" y="{ty}" fill="{FG}" font-size="14">{esc(t)}</text>')
-                    if e.applied:
-                        partes.append(f'<text x="{n.x + PX + ancho(t, 14) + 6}" y="{ty}" fill="{OK}" font-size="12">✓{e.applied}</text>')
-                if hoja:
-                    color = BAD if n.closed else (OK if T['done'] else DIM)
-                    partes.append(f'<text x="{n.cx}" y="{n.y + n.h + 18}" fill="{color}" font-size="12" text-anchor="middle">'
-                                  f'{esc(etiqueta_hoja(n))}</text>')
+                        medir(c)
+                    hijos = sum(c.sw for c in n.children) + GX * max(0, len(n.children) - 1)
+                    if n.children:
+                        extra = n.w + 2 * (ancho(etiqueta_rama(n), 11) + 10)
+                    n.sw = max(n.w, extra, hijos)
 
-            svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
-                   f'font-family="Consolas, Courier New, monospace"><rect width="100%" height="100%" fill="{BG}"/>'
-                   f'{"".join(partes)}</svg>')
-            mostrar_svg(svg, W)
-            linea(f'recuadro <span class="V">verde</span> = rama abierta (modelo) · <span class="F">rojo</span> = rama cerrada · '
-                  f'✓n = regla ya aplicada en el paso n · si el árbol no cabe, usa + zoom y desplázate', 'linea dim')
+                fondo = [0]
+
+                def ubicar(n, cx, y):
+                    n.cx, n.x, n.y = cx, cx - n.w / 2, y
+                    bajo = 16 if n.parent is None else 0
+                    fondo[0] = max(fondo[0], y + n.h + (0 if n.children else MARCA))
+                    hijos = sum(c.sw for c in n.children) + GX * max(0, len(n.children) - 1)
+                    x = cx - hijos / 2
+                    for c in n.children:
+                        ubicar(c, x + c.sw / 2, y + n.h + GY + bajo)
+                        x += c.sw + GX
+
+                raiz = T['root']
+                medir(raiz)
+                ubicar(raiz, raiz.sw / 2 + 10, 10)
+                W, H = raiz.sw + 20, fondo[0] + 10
+
+                partes = []
+                for n in T['nodes']:
+                    enc = n.id in hl
+                    # ramas hacia los hijos
+                    if n.children:
+                        y0 = n.y + n.h + (18 if n.parent is None else 0)
+                        for c in n.children:
+                            color = FG if c.id in hl else LINE
+                            partes.append(f'<line x1="{n.cx}" y1="{y0}" x2="{c.cx}" y2="{c.y}" stroke="{color}" stroke-width="1.2"/>')
+                        partes.append(f'<text x="{n.x + n.w + 8}" y="{n.y + n.h - 6}" fill="{DIM}" font-size="11">{esc(etiqueta_rama(n))}</text>')
+                    if n.parent is None:
+                        partes.append(f'<text x="{n.cx}" y="{n.y + n.h + 13}" fill="{DIM}" font-size="11" text-anchor="middle">'
+                                      f'raíz: todas las reglas verdaderas</text>')
+                    # caja del nodo
+                    hoja = not n.children
+                    borde = BAD if n.closed else (OK if hoja and T['done'] else (FG if n.parent is None else LINE))
+                    grosor = 2.4 if enc else 1.4
+                    partes.append(f'<rect x="{n.x}" y="{n.y}" width="{n.w}" height="{n.h}" fill="{BG}" stroke="{borde}" stroke-width="{grosor}"/>')
+                    for i, e in enumerate(n.entries):
+                        ty = n.y + PY + 14 + i * LH
+                        t = (e.label + ' ' if e.label else '') + e.str
+                        partes.append(f'<text x="{n.x + PX}" y="{ty}" fill="{FG}" font-size="14">{esc(t)}</text>')
+                        if e.applied:
+                            partes.append(f'<text x="{n.x + PX + ancho(t, 14) + 6}" y="{ty}" fill="{OK}" font-size="12">✓{e.applied}</text>')
+                    if hoja:
+                        color = BAD if n.closed else (OK if T['done'] else DIM)
+                        partes.append(f'<text x="{n.cx}" y="{n.y + n.h + 18}" fill="{color}" font-size="12" text-anchor="middle">'
+                                      f'{esc(etiqueta_hoja(n))}</text>')
+
+                svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
+                       f'font-family="Consolas, Courier New, monospace"><rect width="100%" height="100%" fill="{BG}"/>'
+                       f'{"".join(partes)}</svg>')
+                mostrar_svg(svg, W)
+                linea(f'recuadro <span class="V">verde</span> = rama abierta (modelo) · <span class="F">rojo</span> = rama cerrada · '
+                      f'✓n = regla ya aplicada en el paso n · si el árbol no cabe, usa + zoom y desplázate', 'linea dim')
 
     # resultado
-    with st.container(border=True):
-        titulo_caja('resultado')
-        if T is not None:
-            # resultado del árbol dibujado
-            if not T['done']:
-                linea('en proceso... avanza hasta el último paso (>|)', 'linea dim')
-            elif not T['open']:
-                linea('<span class="F">INSATISFACIBLE</span> · todas las ramas se cierran, la base de conocimiento es inconsistente')
-                por_letra = {a.letter: a for a in atoms}
-                choques = []
-                for n in T['nodes']:
-                    if n.closed:
-                        letra = n.close_lits[0].lstrip('¬')
-                        a = por_letra[letra]
-                        txt = f'✕ «{esc(a.meaning)}» y «{esc(negar(a))}» no pueden ser ciertas a la vez ({letra}, ¬{letra})'
-                        if txt not in choques:
-                            choques.append(txt)
-                linea('<br>'.join(choques), 'linea F')
-            else:
-                linea(f'SATISFACIBLE · {len(T["open"])} abierta(s), {T["closed_count"]} cerrada(s)')
-                vistos = {}
-                for i, (v, _) in enumerate(models):
-                    clave = tuple(v)
-                    igual = f'&nbsp;&nbsp;<span class="dim">(igual a M{vistos[clave]})</span>' if clave in vistos else ''
-                    vistos.setdefault(clave, i + 1)
-                    nv, nf, nx = v.count('V'), v.count('F'), v.count(None)
-                    with st.expander(f'M{i + 1} · {nv} verdaderas · {nf} falsas · {nx} da igual', expanded=(i == 0)):
-                        mostrar_modelo(i, v, igual)
-        else:
-            # resultado del método rápido
-            res = resolver(texto)
-            if not res['modelos']:
-                linea('<span class="F">INSATISFACIBLE</span> · todas las ramas se cierran, la base de conocimiento es inconsistente')
-                choques = [f'✕ «{esc(atoms[k].meaning)}» y «{esc(negar(atoms[k]))}» no pueden ser ciertas a la vez '
-                           f'({L[k]}, ¬{L[k]})' for k in res['choques']]
-                linea('<br>'.join(choques), 'linea F')
-            else:
-                n = len(res['modelos'])
-                if res['completo']:
-                    cuantos = f'{n} rama(s) abierta(s) (modelos)'
+    with st.expander('resultado', expanded=False):
+        with st.container(border=True):
+            titulo_caja('resultado')
+            if T is not None:
+                # resultado del árbol dibujado
+                if not T['done']:
+                    linea('en proceso... avanza hasta el último paso (>|)', 'linea dim')
+                elif not T['open']:
+                    linea('<span class="F">INSATISFACIBLE</span> · todas las ramas se cierran, la base de conocimiento es inconsistente')
+                    por_letra = {a.letter: a for a in atoms}
+                    choques = []
+                    for n in T['nodes']:
+                        if n.closed:
+                            letra = n.close_lits[0].lstrip('¬')
+                            a = por_letra[letra]
+                            txt = f'✕ «{esc(a.meaning)}» y «{esc(negar(a))}» no pueden ser ciertas a la vez ({letra}, ¬{letra})'
+                            if txt not in choques:
+                                choques.append(txt)
+                    linea('<br>'.join(choques), 'linea F')
                 else:
-                    cuantos = f'se muestran las primeras {n} ramas abiertas (hay más)'
-                linea(f'SATISFACIBLE · {cuantos} · {res["cerradas"]} cerrada(s)')
-                linea('cada modelo está en su desplegable; ábrelo para ver lo que se cumple y lo que no', 'linea dim')
-                for i, v in enumerate(res['modelos']):
-                    nv, nf, nx = v.count('V'), v.count('F'), v.count(None)
-                    with st.expander(f'M{i + 1} · {nv} verdaderas · {nf} falsas · {nx} da igual', expanded=(i == 0 and len(atoms) <= 30)):
-                        mostrar_modelo(i, v)
+                    linea(f'SATISFACIBLE · {len(T["open"])} abierta(s), {T["closed_count"]} cerrada(s)')
+                    vistos = {}
+                    for i, (v, _) in enumerate(models):
+                        clave = tuple(v)
+                        igual = f'&nbsp;&nbsp;<span class="dim">(igual a M{vistos[clave]})</span>' if clave in vistos else ''
+                        vistos.setdefault(clave, i + 1)
+                        nv, nf, nx = v.count('V'), v.count('F'), v.count(None)
+                        with st.expander(f'M{i + 1} · {nv} verdaderas · {nf} falsas · {nx} da igual', expanded=(i == 0)):
+                            mostrar_modelo(i, v, igual)
+            else:
+                # resultado del método rápido
+                res = resolver(texto)
+                if not res['modelos']:
+                    linea('<span class="F">INSATISFACIBLE</span> · todas las ramas se cierran, la base de conocimiento es inconsistente')
+                    choques = [f'✕ «{esc(atoms[k].meaning)}» y «{esc(negar(atoms[k]))}» no pueden ser ciertas a la vez '
+                               f'({L[k]}, ¬{L[k]})' for k in res['choques']]
+                    linea('<br>'.join(choques), 'linea F')
+                else:
+                    n = len(res['modelos'])
+                    if res['completo']:
+                        cuantos = f'{n} rama(s) abierta(s) (modelos)'
+                    else:
+                        cuantos = f'se muestran las primeras {n} ramas abiertas (hay más)'
+                    linea(f'SATISFACIBLE · {cuantos} · {res["cerradas"]} cerrada(s)')
+                    linea('cada modelo está en su desplegable; ábrelo para ver lo que se cumple y lo que no', 'linea dim')
+                    for i, v in enumerate(res['modelos']):
+                        nv, nf, nx = v.count('V'), v.count('F'), v.count(None)
+                        with st.expander(f'M{i + 1} · {nv} verdaderas · {nf} falsas · {nx} da igual', expanded=(i == 0 and len(atoms) <= 30)):
+                            mostrar_modelo(i, v)
 
 
 def _frase_lit_app(lit, atoms):

@@ -1,0 +1,122 @@
+# Base de conocimientos · Caso DC: ¿qué héroe salvó el vuelo 107 sobre Metrópolis?
+# El jugador es el comisionado Jim Gordon: lee el informe y contesta las preguntas.
+# Sospechosos a evaluar (hipótesis):
+#   h1: el héroe es Superman
+#   h2: el héroe es Flash
+#   h3: el héroe es la Mujer Maravilla
+#   h4: el héroe es Shazam
+#   h5: el héroe es el Detective Marciano
+
+# Pistas → rasgos del culpable
+Si el héroe atrapó el avión en el aire, el héroe puede volar
+Si el héroe no atrapó el avión en el aire, el héroe no puede volar
+Si los testigos vieron una capa, el héroe usa capa
+Si los testigos no vieron una capa, el héroe no usa capa
+Si la kriptonita lo debilitó, el héroe viene de Krypton
+Si la kriptonita no lo debilitó, el héroe no viene de Krypton
+Si cayó un rayo del cielo despejado, el héroe se transforma con una palabra mágica
+Si no cayó un rayo del cielo despejado, el héroe no se transforma con una palabra mágica
+Si las cámaras grabaron a una mujer, el héroe es mujer
+Si las cámaras no grabaron a una mujer, el héroe no es mujer
+Si los testigos vieron que cambió de forma, el héroe puede cambiar de forma
+Si los testigos no vieron que cambió de forma, el héroe no puede cambiar de forma
+Si el héroe llegó en un destello de velocidad, el héroe tiene súper velocidad
+Si el héroe no llegó en un destello de velocidad, el héroe no tiene súper velocidad
+Si sus ojos lanzaron rayos de calor, el héroe dispara rayos de energía
+Si sus ojos no lanzaron rayos de calor, el héroe no dispara rayos de energía
+Si el traje tenía un rayo dorado en el pecho, el héroe viste de amarillo
+Si el traje no tenía un rayo dorado en el pecho, el héroe no viste de amarillo
+Si el reportero Clark Kent desapareció justo antes, el héroe trabaja como periodista
+Si el reportero Clark Kent no desapareció justo antes, el héroe no trabaja como periodista
+Si los testigos vieron piel verde, el héroe tiene la piel verde
+Si los testigos no vieron piel verde, el héroe no tiene la piel verde
+
+# Rasgos → sospechosos descartados
+Si el héroe no puede volar, el héroe no es Superman
+Si el héroe no puede volar, el héroe no es la Mujer Maravilla
+Si el héroe no puede volar, el héroe no es Shazam
+Si el héroe no puede volar, el héroe no es el Detective Marciano
+Si el héroe puede volar, el héroe no es Flash
+Si el héroe no usa capa, el héroe no es Superman
+Si el héroe no usa capa, el héroe no es Shazam
+Si el héroe no usa capa, el héroe no es el Detective Marciano
+Si el héroe usa capa, el héroe no es Flash
+Si el héroe usa capa, el héroe no es la Mujer Maravilla
+Si el héroe no viene de Krypton, el héroe no es Superman
+Si el héroe viene de Krypton, el héroe no es Flash
+Si el héroe viene de Krypton, el héroe no es la Mujer Maravilla
+Si el héroe viene de Krypton, el héroe no es Shazam
+Si el héroe viene de Krypton, el héroe no es el Detective Marciano
+Si el héroe no tiene súper velocidad, el héroe no es Superman
+Si el héroe no tiene súper velocidad, el héroe no es Flash
+Si el héroe no tiene súper velocidad, el héroe no es Shazam
+Si el héroe tiene súper velocidad, el héroe no es la Mujer Maravilla
+Si el héroe tiene súper velocidad, el héroe no es el Detective Marciano
+Si el héroe no dispara rayos de energía, el héroe no es Superman
+Si el héroe dispara rayos de energía, el héroe no es Flash
+Si el héroe dispara rayos de energía, el héroe no es la Mujer Maravilla
+Si el héroe dispara rayos de energía, el héroe no es Shazam
+Si el héroe dispara rayos de energía, el héroe no es el Detective Marciano
+Si el héroe no trabaja como periodista, el héroe no es Superman
+Si el héroe trabaja como periodista, el héroe no es Flash
+Si el héroe trabaja como periodista, el héroe no es la Mujer Maravilla
+Si el héroe trabaja como periodista, el héroe no es Shazam
+Si el héroe trabaja como periodista, el héroe no es el Detective Marciano
+Si el héroe no es mujer, el héroe no es la Mujer Maravilla
+Si el héroe es mujer, el héroe no es Superman
+Si el héroe es mujer, el héroe no es Flash
+Si el héroe es mujer, el héroe no es Shazam
+Si el héroe es mujer, el héroe no es el Detective Marciano
+Si el héroe no se transforma con una palabra mágica, el héroe no es Shazam
+Si el héroe se transforma con una palabra mágica, el héroe no es Superman
+Si el héroe se transforma con una palabra mágica, el héroe no es Flash
+Si el héroe se transforma con una palabra mágica, el héroe no es la Mujer Maravilla
+Si el héroe se transforma con una palabra mágica, el héroe no es el Detective Marciano
+Si el héroe no viste de amarillo, el héroe no es Shazam
+Si el héroe viste de amarillo, el héroe no es Superman
+Si el héroe viste de amarillo, el héroe no es Flash
+Si el héroe viste de amarillo, el héroe no es la Mujer Maravilla
+Si el héroe viste de amarillo, el héroe no es el Detective Marciano
+Si el héroe no puede cambiar de forma, el héroe no es el Detective Marciano
+Si el héroe puede cambiar de forma, el héroe no es Superman
+Si el héroe puede cambiar de forma, el héroe no es Flash
+Si el héroe puede cambiar de forma, el héroe no es la Mujer Maravilla
+Si el héroe puede cambiar de forma, el héroe no es Shazam
+Si el héroe no tiene la piel verde, el héroe no es el Detective Marciano
+Si el héroe tiene la piel verde, el héroe no es Superman
+Si el héroe tiene la piel verde, el héroe no es Flash
+Si el héroe tiene la piel verde, el héroe no es la Mujer Maravilla
+Si el héroe tiene la piel verde, el héroe no es Shazam
+
+# Uno de ellos fue
+El héroe es superman o el héroe es flash o el héroe es la mujer maravilla o el héroe es shazam o el héroe es el detective marciano
+
+# Modo caso: el informe se muestra al jugador; la escena y la solución sirven para calificar
+# Solución: h1
+# Escena: el héroe atrapó el avión en el aire
+# Escena: los testigos vieron una capa
+# Escena: la kriptonita lo debilitó
+# Escena: no cayó un rayo del cielo despejado
+# Escena: las cámaras no grabaron a una mujer
+# Escena: los testigos no vieron que cambió de forma
+# Escena: el héroe llegó en un destello de velocidad
+# Escena: sus ojos lanzaron rayos de calor
+# Escena: el traje no tenía un rayo dorado en el pecho
+# Escena: el reportero Clark Kent desapareció justo antes
+# Escena: los testigos no vieron piel verde
+# Informe fácil: Informe policial: rescate del vuelo 107 sobre Metrópolis; el héroe atrapó el avión en el aire después de llegar en un destello de velocidad.
+# Informe fácil: Los testigos vieron una capa y observaron que los ojos del rescatista lanzaban rayos de calor; nadie vio que cambiara de forma ni piel verde.
+# Informe fácil: En la carga se recuperó un fragmento verde brillante de kriptonita que debilitó y hizo tambalear al rescatista; el cielo estaba despejado y no cayó ningún rayo.
+# Informe fácil: Las cámaras grabaron a un hombre, no a una mujer; su traje no tenía un rayo dorado en el pecho. El asiento del reportero Clark Kent, pasajero del vuelo, quedó vacío justo antes del rescate.
+# Informe medio: Parte de novedades: sobre la ciudad, el vuelo 107 fue sostenido en pleno aire por el rescatista, quien apareció en un fogonazo de rapidez.
+# Informe medio: Los declarantes describieron una prenda larga ondeando a su espalda y destellos térmicos proyectados desde sus ojos; no advirtieron metamorfosis ni epidermis de tonalidad verde.
+# Informe medio: Un trozo verde y luminoso hallado entre la mercancía precedió al titubeo y pérdida de equilibrio del rescatista; el firmamento permaneció despejado, sin descarga eléctrica atmosférica.
+# Informe medio: El registro de video muestra una figura masculina, no femenina, y el uniforme carecía de insignia dorada en forma de rayo sobre el tórax. Clark Kent, reportero y pasajero, ya no ocupaba su asiento momentos antes de la intervención.
+# Informe difícil: Acta de intervención aérea, vuelo 107: la aeronave descendía hacia la zona urbana hasta que una figura apareció súbitamente a gran velocidad y la sostuvo en el aire, evitando el impacto.
+# Informe difícil: Quienes presenciaron la maniobra recuerdan una tela que flameaba detrás de la silueta; también relataron que desde sus ojos salieron haces capaces de calentar y fundir partes del fuselaje. Su aspecto se mantuvo igual durante todo el episodio y la piel expuesta conservó un tono humano.
+# Informe difícil: Durante la revisión de la carga se localizó una pieza verde de brillo intenso; al quedar cerca de ella, el rescatista perdió firmeza y se tambaleó. En ese momento no hubo precipitación ni descarga desde las nubes: el cielo seguía limpio y despejado.
+# Informe difícil: La grabación de seguridad registra a un varón y su ropa no muestra emblema de rayo dorado en el pecho. En la lista de pasajeros constaba Clark Kent, reportero; justo antes de la maniobra, su plaza aparece desocupada y nadie lo vio salir por los pasillos.
+# Informe extremo: EXPEDIENTE MET-107: telemetría de seguimiento confirma descenso sostenido del aparato hasta que un agente de alta velocidad interceptó la trayectoria y absorbió la carga aerodinámica con el fuselaje suspendido; la llegada quedó registrada como un destello breve, sin impacto posterior.
+# Informe extremo: Entrevistas y análisis de fotogramas describen un apéndice textil posterior, compatible con capa. Dos testigos situados bajo la trayectoria reportaron emisión ocular de energía térmica, corroborada por puntos de fusión localizados; la continuidad de rasgos entre cuadros excluye cambio morfológico, y las áreas cutáneas visibles no presentan pigmentación verde.
+# Informe extremo: En bodega se inventarió un fragmento mineral verde luminiscente; al aproximarlo al sujeto, su postura perdió estabilidad y se produjo un balanceo lateral. Los registros meteorológicos y las imágenes muestran cielo despejado durante toda la ventana: no hubo canal de descarga ni traza de rayo atmosférico.
+# Informe extremo: CCTV de cabina y pasarela clasifica la persona captada como varón; inspección del tórax del uniforme no identifica insignia radial dorada. El manifiesto ubica al reportero Clark Kent en el vuelo 107, pero la secuencia previa al rescate muestra su asiento ocupado y, enseguida, vacío, sin salida registrada por las puertas de cabina.

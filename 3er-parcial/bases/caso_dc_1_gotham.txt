@@ -1,0 +1,118 @@
+# Base de conocimientos · Caso DC: ¿quién atacó la Galería de Arte de Gotham?
+# El jugador es el comisionado Jim Gordon: lee el informe y contesta las preguntas.
+# Sospechosos a evaluar (hipótesis):
+#   h1: el culpable es el Guasón
+#   h2: el culpable es el Pingüino
+#   h3: el culpable es el Espantapájaros
+#   h4: el culpable es Hiedra Venenosa
+#   h5: el culpable es el Acertijo
+
+# Pistas → rasgos del culpable
+Si las víctimas tienen veneno en la sangre, el culpable usa toxinas
+Si las víctimas no tienen veneno en la sangre, el culpable no usa toxinas
+Si las víctimas quedaron riendo, el culpable usa gas de la risa
+Si las víctimas no quedaron riendo, el culpable no usa gas de la risa
+Si los testigos vieron una cara pintada de blanco, el culpable tiene aspecto de payaso
+Si los testigos no vieron una cara pintada de blanco, el culpable no tiene aspecto de payaso
+Si los testigos vieron una máscara, el culpable usa máscara
+Si los testigos no vieron una máscara, el culpable no usa máscara
+Si hay enredaderas en la escena, el culpable controla las plantas
+Si no hay enredaderas en la escena, el culpable no controla las plantas
+Si hay casquillos de bala en la escena, el culpable usa armas de fuego
+Si no hay casquillos de bala en la escena, el culpable no usa armas de fuego
+Si hay un acertijo escrito en la pared, el culpable deja acertijos
+Si no hay un acertijo escrito en la pared, el culpable no deja acertijos
+Si la alarma fue desactivada con un aparato sofisticado, el culpable es un genio científico
+Si la alarma no fue desactivada con un aparato sofisticado, el culpable no es un genio científico
+Si las cámaras grabaron a una mujer, el culpable es mujer
+Si las cámaras no grabaron a una mujer, el culpable no es mujer
+Si hay plumas negras en la escena, el culpable tiene temática animal
+Si no hay plumas negras en la escena, el culpable no tiene temática animal
+Si el forense encontró restos de gas en el aire, el culpable usa toxinas
+Si el forense no encontró restos de gas en el aire, el culpable no usa toxinas
+
+# Rasgos → sospechosos descartados
+Si el culpable no usa toxinas, el culpable no es el Guasón
+Si el culpable no usa toxinas, el culpable no es el Espantapájaros
+Si el culpable no usa toxinas, el culpable no es Hiedra Venenosa
+Si el culpable usa toxinas, el culpable no es el Pingüino
+Si el culpable usa toxinas, el culpable no es el Acertijo
+Si el culpable no tiene aspecto de payaso, el culpable no es el Guasón
+Si el culpable tiene aspecto de payaso, el culpable no es el Pingüino
+Si el culpable tiene aspecto de payaso, el culpable no es el Espantapájaros
+Si el culpable tiene aspecto de payaso, el culpable no es Hiedra Venenosa
+Si el culpable tiene aspecto de payaso, el culpable no es el Acertijo
+Si el culpable no usa gas de la risa, el culpable no es el Guasón
+Si el culpable usa gas de la risa, el culpable no es el Pingüino
+Si el culpable usa gas de la risa, el culpable no es el Espantapájaros
+Si el culpable usa gas de la risa, el culpable no es Hiedra Venenosa
+Si el culpable usa gas de la risa, el culpable no es el Acertijo
+Si el culpable no usa armas de fuego, el culpable no es el Pingüino
+Si el culpable usa armas de fuego, el culpable no es el Guasón
+Si el culpable usa armas de fuego, el culpable no es el Espantapájaros
+Si el culpable usa armas de fuego, el culpable no es Hiedra Venenosa
+Si el culpable usa armas de fuego, el culpable no es el Acertijo
+Si el culpable no tiene temática animal, el culpable no es el Pingüino
+Si el culpable tiene temática animal, el culpable no es el Guasón
+Si el culpable tiene temática animal, el culpable no es el Espantapájaros
+Si el culpable tiene temática animal, el culpable no es Hiedra Venenosa
+Si el culpable tiene temática animal, el culpable no es el Acertijo
+Si el culpable no usa máscara, el culpable no es el Espantapájaros
+Si el culpable usa máscara, el culpable no es el Guasón
+Si el culpable usa máscara, el culpable no es el Pingüino
+Si el culpable usa máscara, el culpable no es Hiedra Venenosa
+Si el culpable usa máscara, el culpable no es el Acertijo
+Si el culpable no es un genio científico, el culpable no es el Espantapájaros
+Si el culpable no es un genio científico, el culpable no es el Acertijo
+Si el culpable es un genio científico, el culpable no es el Guasón
+Si el culpable es un genio científico, el culpable no es el Pingüino
+Si el culpable es un genio científico, el culpable no es Hiedra Venenosa
+Si el culpable no controla las plantas, el culpable no es Hiedra Venenosa
+Si el culpable controla las plantas, el culpable no es el Guasón
+Si el culpable controla las plantas, el culpable no es el Pingüino
+Si el culpable controla las plantas, el culpable no es el Espantapájaros
+Si el culpable controla las plantas, el culpable no es el Acertijo
+Si el culpable no es mujer, el culpable no es Hiedra Venenosa
+Si el culpable es mujer, el culpable no es el Guasón
+Si el culpable es mujer, el culpable no es el Pingüino
+Si el culpable es mujer, el culpable no es el Espantapájaros
+Si el culpable es mujer, el culpable no es el Acertijo
+Si el culpable no deja acertijos, el culpable no es el Acertijo
+Si el culpable deja acertijos, el culpable no es el Guasón
+Si el culpable deja acertijos, el culpable no es el Pingüino
+Si el culpable deja acertijos, el culpable no es el Espantapájaros
+Si el culpable deja acertijos, el culpable no es Hiedra Venenosa
+
+# Uno de ellos fue
+El culpable es el guasón o el culpable es el pingüino o el culpable es el espantapájaros o el culpable es hiedra venenosa o el culpable es el acertijo
+
+# Modo caso: el informe se muestra al jugador; la escena y la solución sirven para calificar
+# Solución: h1
+# Escena: las víctimas tienen veneno en la sangre
+# Escena: las víctimas quedaron riendo
+# Escena: los testigos vieron una cara pintada de blanco
+# Escena: los testigos no vieron una máscara
+# Escena: no hay enredaderas en la escena
+# Escena: no hay casquillos de bala en la escena
+# Escena: no hay un acertijo escrito en la pared
+# Escena: la alarma no fue desactivada con un aparato sofisticado
+# Escena: las cámaras no grabaron a una mujer
+# Escena: no hay plumas negras en la escena
+# Escena: el forense encontró restos de gas en el aire
+# Informe fácil: Informe policial: entrada forzada en la Galería de Arte de Gotham anoche; dos víctimas mortales con veneno en la sangre y los rostros contraídos, riendo.
+# Informe fácil: Los testigos declaran haber visto al agresor con la cara pintada de blanco, pero niegan que llevara máscara alguna.
+# Informe fácil: En la escena no hay enredaderas, ni casquillos de bala, ni acertijos en la pared, ni plumas negras; solo mobiliario roto.
+# Informe fácil: La alarma fue reventada a golpes, sin ningún aparato sofisticado; las cámaras grabaron a un hombre y el forense halló restos de gas en el aire.
+# Informe medio: Parte de novedades: asalto nocturno a la Galería de Arte de Gotham con dos fallecidos; la toxicología confirma sustancias tóxicas en la sangre y un rictus de carcajada fijo en ambos.
+# Informe medio: Varios testigos coinciden en describir al autor con el rostro blanqueado con pintura, descartando el uso de máscara o careta.
+# Informe medio: Inspección ocular negativa para plantas trepadoras, vainas percutidas, mensajes escritos en los muros y plumas oscuras; únicamente cristales y escombros.
+# Informe medio: Sistema de seguridad vulnerado por fuerza bruta en el panel principal; el video muestra a un sujeto de complexión masculina y el análisis ambiental detecta agentes gaseosos residuales.
+# Informe difícil: Acta de inspección, Galería Gotham: hallazgo de dos cadáveres con toxicología positiva para neurotoxinas y espasmo facial terminal configurado en risa.
+# Informe difícil: Los deponentes refieren a un agresor con maquillaje facial blanco mate, sin apreciar bordes ni sujeciones que indiquen máscara.
+# Informe difícil: Levantamiento de indicios: pavimento limpio salvo vidrios rotos y muebles volcados; ausencia total de materia vegetal, residuos de pólvora, inscripciones en las paredes o elementos plumáceos.
+# Informe difícil: Cerrojo de la alarma destrozado por impacto contundente directo; los fotogramas de CCTV revelan silueta y marcha de varón; la cromatografía del aire acusa un compuesto volátil tóxico.
+# Informe extremo: EXPEDIENTE 11-GOTH/NOCHE: doble homicidio en la Galería de Arte de Gotham; la autopsia preliminar arroja inhibición colinesterásica severa en muestra cardíaca y rigor facial anómalo que fija un rictus risorio.
+# Informe extremo: Los entrevistados describen el fenotipo del agresor: cutis facial recubierto por base grasa blanca opaca; se descarta prótesis facial por ausencia de surcos de compresión periorbitarios o maxilares.
+# Informe extremo: Procesado del escenario: negativo para fibras vegetales trepadoras, casquillos, grafitis o queratina melánica aviar; positivo para fractura conminuta en el chasis de la cerradura electromagnética (fuerza bruta).
+# Informe extremo: Metraje CCTV: el análisis biomecánico de la zancada y la relación hombros/cadera es compatible con varón adulto; índice probabilístico femenino menor al 2 %.
+# Informe extremo: Muestreo de la atmósfera estancada: GC-MS detecta picos compatibles con un agente volátil no catalogado en la base de datos estándar.
