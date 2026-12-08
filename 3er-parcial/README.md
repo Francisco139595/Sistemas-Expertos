@@ -90,6 +90,15 @@ La voz se elige en el recuadro de voz (se guarda en `voz_config.json`). - `whisp
 ## Video demostrativo
 **Video (2–3 min):** [ver en YouTube](PENDIENTE_ENLACE) — instalación, encadenamiento hacia adelante, hacia atrás y voz.
 
+## Insignia de Anthropic Academy
+Curso **«Introduction to Model Context Protocol»** (Claude Academy, Anthropic), completado el 8 de diciembre de 2026.
+
+[![Insignia: Introduction to Model Context Protocol](insignia/insignia-mcp-anthropic.png)](insignia/insignia-mcp-anthropic.pdf)
+
+- **Insignia (PDF):** [insignia/insignia-mcp-anthropic.pdf](insignia/insignia-mcp-anthropic.pdf)
+- **Verificación:** https://academy.claude.com/verify/8853513f35107f8f4315047977722fe6
+- **Publicación en LinkedIn:** https://www.linkedin.com/feed/update/urn:li:activity:7536182263210758144/
+
 ## Componentes del sistema experto
 - **Dominio de conocimiento**: primera línea de comentario del .txt; se muestra en su recuadro.
 - **Base de conocimiento**: las reglas y hechos (carpeta `bases/`), más los descubrimientos.
